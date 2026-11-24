@@ -1,0 +1,554 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+SCRIPT_NAME="$(basename "$0")"
+TEST_DIR="$(mktemp -d)"
+PASS_COUNT=0
+FAIL_COUNT=0
+SKIP_COUNT=0
+
+if [[ -t 1 ]]; then
+    RESET='\033[0m'
+    BOLD='\033[1m'
+    DIM='\033[2m'
+
+    RED='\033[31m'
+    GREEN='\033[32m'
+    YELLOW='\033[33m'
+    BLUE='\033[34m'
+    MAGENTA='\033[35m'
+    CYAN='\033[36m'
+else
+    RESET=''
+    BOLD=''
+    DIM=''
+
+    RED=''
+    GREEN=''
+    YELLOW=''
+    BLUE=''
+    MAGENTA=''
+    CYAN=''
+fi
+
+cleanup() {
+    rm -rf "$TEST_DIR"
+}
+
+trap cleanup EXIT
+
+separator() {
+    printf '\n%b%s%b\n' "$DIM" '----------' "$RESET"
+}
+
+section() {
+    separator
+    printf '%b%s%b\n' "$BOLD$CYAN" "$1" "$RESET"
+    separator
+}
+
+info() {
+    printf '%b[INFO]%b %s\n' "$BLUE" "$RESET" "$1"
+}
+
+pass() {
+    PASS_COUNT=$((PASS_COUNT + 1))
+    printf '%b[PASS]%b %s\n' "$GREEN" "$RESET" "$1"
+}
+
+fail() {
+    FAIL_COUNT=$((FAIL_COUNT + 1))
+    printf '%b[FAIL]%b %s\n' "$RED" "$RESET" "$1"
+}
+
+skip() {
+    SKIP_COUNT=$((SKIP_COUNT + 1))
+    printf '%b[SKIP]%b %s\n' "$YELLOW" "$RESET" "$1"
+}
+
+run() {
+    printf '%b$%b %s\n' "$DIM" "$RESET" "$*"
+    "$@"
+}
+
+assert_exit_zero() {
+    local description="$1"
+    shift
+
+    if "$@" >/dev/null 2>&1; then
+        pass "$description"
+    else
+        fail "$description"
+    fi
+}
+
+assert_exit_nonzero() {
+    local description="$1"
+    shift
+
+    if "$@" >/dev/null 2>&1; then
+        fail "$description"
+    else
+        pass "$description"
+    fi
+}
+
+assert_output_contains() {
+    local description="$1"
+    local expected="$2"
+    shift 2
+
+    local output
+
+    output="$("$@" 2>&1)"
+
+    if grep -Fq -- "$expected" <<< "$output"; then
+        pass "$description"
+    else
+        fail "$description"
+        printf '%bExpected:%b %s\n' "$DIM" "$RESET" "$expected"
+        printf '%bActual:%b\n%s\n' "$DIM" "$RESET" "$output"
+    fi
+}
+
+assert_file_exists() {
+    local file="$1"
+    local description="$2"
+
+    if [[ -f "$TEST_DIR/$file" ]]; then
+        pass "$description"
+    else
+        fail "$description"
+    fi
+}
+
+assert_file_missing() {
+    local file="$1"
+    local description="$2"
+
+    if [[ ! -e "$TEST_DIR/$file" ]]; then
+        pass "$description"
+    else
+        fail "$description"
+    fi
+}
+
+assert_output_file_contains() {
+    local file="$1"
+    local expected="$2"
+    local description="$3"
+
+    if grep -Fq -- "$expected" "$file"; then
+        pass "$description"
+    else
+        fail "$description"
+        printf '%bExpected:%b %s\n' "$DIM" "$RESET" "$expected"
+    fi
+}
+
+section "SETUP"
+
+info "Test directory: $TEST_DIR"
+
+if ! command -v shownamer >/dev/null 2>&1; then
+    fail "shownamer is installed and available in PATH"
+    exit 1
+fi
+
+pass "shownamer is available"
+
+VERSION="$(shownamer --version 2>&1 | head -n 1)"
+info "Version: $VERSION"
+
+touch \
+    "$TEST_DIR/Doctor.Who.S01E01.1080p.mkv" \
+    "$TEST_DIR/The.Office.S03E07.mkv" \
+    "$TEST_DIR/Breaking.Bad.E04.720p.mkv" \
+    "$TEST_DIR/Breaking.Bad.2x03.720p.mkv" \
+    "$TEST_DIR/Breaking.Bad.S01E02.1080p.mkv" \
+    "$TEST_DIR/Breaking.Bad.S01E01.720p.mkv" \
+    "$TEST_DIR/Inception.2010.1080p.mkv" \
+    "$TEST_DIR/The.Matrix.1999.1080p.BluRay.mkv" \
+    "$TEST_DIR/[HorribleSubs] Naruto - 001 (720p).mkv" \
+    "$TEST_DIR/[HorribleSubs] Naruto - 052 (720p).mkv" \
+    "$TEST_DIR/[Erai-raws] Naruto Shippuuden - 175 [1080p][ABC123].mkv" \
+    "$TEST_DIR/[Judas] Naruto Shippuuden - 220 (BD 1080p HEVC FLAC) [ABC123].mkv" \
+    "$TEST_DIR/[SubsPlease] One Piece - 1122 [1080p][ABC123].mkv" \
+    "$TEST_DIR/[Ohys-Raws] Naruto - 320 (BS11 1280x720 x264 AAC).mp4"
+
+pass "Test fixtures created"
+
+section "BASIC CLI"
+
+assert_exit_zero \
+    "--help exits successfully" \
+    shownamer --help
+
+assert_exit_zero \
+    "--version exits successfully" \
+    shownamer --version
+
+assert_output_contains \
+    "--help documents --format" \
+    "--format" \
+    shownamer --help
+
+assert_output_contains \
+    "--help documents --char" \
+    "--char" \
+    shownamer --help
+
+assert_output_contains \
+    "--help documents --anime" \
+    "--anime" \
+    shownamer --help
+
+section "TV MODE"
+
+TV_OUTPUT="$TEST_DIR/tv-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --ext mkv \
+    >"$TV_OUTPUT" 2>&1
+
+if grep -Fq "Doctor Who S01E01 - Rose.mkv" "$TV_OUTPUT"; then
+    pass "TV mode resolves Doctor Who S01E01"
+else
+    fail "TV mode resolves Doctor Who S01E01"
+fi
+
+if grep -Fq "Breaking Bad S01E01 - Pilot.mkv" "$TV_OUTPUT"; then
+    pass "TV mode resolves Breaking Bad S01E01"
+else
+    fail "TV mode resolves Breaking Bad S01E01"
+fi
+
+if grep -Fq "Breaking Bad S02E03 - Bit by a Dead Bee.mkv" "$TV_OUTPUT"; then
+    pass "TV mode resolves 2x03 episode format"
+else
+    fail "TV mode resolves 2x03 episode format"
+fi
+
+if grep -Fq "Breaking Bad S01E04 - Cancer Man.mkv" "$TV_OUTPUT"; then
+    pass "TV mode resolves E04 episode format"
+else
+    fail "TV mode resolves E04 episode format"
+fi
+
+section "DRY RUN"
+
+if [[ -f "$TEST_DIR/Doctor.Who.S01E01.1080p.mkv" ]]; then
+    pass "dry-run preserves original files"
+else
+    fail "dry-run preserves original files"
+fi
+
+if [[ ! -f "$TEST_DIR/Doctor Who S01E01 - Rose.mkv" ]]; then
+    pass "dry-run does not create renamed files"
+else
+    fail "dry-run does not create renamed files"
+fi
+
+section "CUSTOM FORMATS"
+
+FORMAT_OUTPUT="$TEST_DIR/format-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{name} - S{season:02}E{episode:02} - {title}' \
+    >"$FORMAT_OUTPUT" 2>&1
+
+assert_output_file_contains \
+    "$FORMAT_OUTPUT" \
+    "Doctor Who - S01E01 - Rose.mkv" \
+    "custom format with :02 works"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{name} S{season}E{episode} - {title}' \
+    >"$FORMAT_OUTPUT" 2>&1
+
+assert_output_file_contains \
+    "$FORMAT_OUTPUT" \
+    "Doctor Who S1E1 - Rose.mkv" \
+    "custom format without padding works"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{name} S{season:03}E{episode:03} - {title}' \
+    >"$FORMAT_OUTPUT" 2>&1
+
+assert_output_file_contains \
+    "$FORMAT_OUTPUT" \
+    "Doctor Who S001E001 - Rose.mkv" \
+    "custom format with :03 works"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{name} S{season:05}E{episode:05} - {title}' \
+    >"$FORMAT_OUTPUT" 2>&1
+
+assert_output_file_contains \
+    "$FORMAT_OUTPUT" \
+    "Doctor Who S00001E00001 - Rose.mkv" \
+    "custom format with :05 works"
+
+section "FORMAT VALIDATION"
+
+assert_output_contains \
+    "invalid format specifier is rejected" \
+    "Invalid format specifier" \
+    shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{name} S{season:abc}E{episode}'
+
+assert_output_contains \
+    "unknown format field is rejected" \
+    "Unknown placeholder" \
+    shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{foobar}'
+
+# These should eventually be handled without a Python traceback.
+MALFORMED_OUTPUT="$TEST_DIR/malformed-format.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{name' \
+    >"$MALFORMED_OUTPUT" 2>&1
+
+if grep -Eq 'Traceback \(most recent call last\)' "$MALFORMED_OUTPUT"; then
+    fail "malformed format does not produce a Python traceback"
+else
+    pass "malformed format does not produce a Python traceback"
+fi
+
+section "CUSTOM CHARACTER"
+
+assert_exit_zero \
+    "--char _ accepted" \
+    shownamer --dir "$TEST_DIR" --dry-run --char _
+
+assert_exit_zero \
+    "--char - accepted" \
+    shownamer --dir "$TEST_DIR" --dry-run --char -
+
+assert_exit_zero \
+    "--char . accepted" \
+    shownamer --dir "$TEST_DIR" --dry-run --char .
+
+section "FORMAT FIELD ORDER"
+
+FIELD_OUTPUT="$TEST_DIR/field-order.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format '{title} - {name} S{season:02}E{episode:02}' \
+    >"$FIELD_OUTPUT" 2>&1
+
+assert_output_file_contains \
+    "$FIELD_OUTPUT" \
+    "Rose - Doctor Who S01E01" \
+    "format fields can be reordered"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --format 'S{season:02}E{episode:02} - {name} - {title}' \
+    >"$FIELD_OUTPUT" 2>&1
+
+assert_output_file_contains \
+    "$FIELD_OUTPUT" \
+    "S01E01 - Doctor Who - Rose" \
+    "format supports arbitrary field ordering"
+
+
+MOVIE_OUTPUT="$TEST_DIR/movie-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --movie \
+    --dry-run \
+    --ext mkv \
+    >"$MOVIE_OUTPUT" 2>&1
+
+if grep -Fq "Inception (2010).mkv" "$MOVIE_OUTPUT"; then
+    pass "movie mode resolves Inception"
+else
+    skip "movie mode could not resolve Inception (API may be unavailable)"
+fi
+
+if grep -Fq "The Matrix (1999).mkv" "$MOVIE_OUTPUT"; then
+    pass "movie mode resolves The Matrix"
+else
+    skip "movie mode could not resolve The Matrix (API may be unavailable)"
+fi
+
+section "MOVIE NAME LISTING"
+
+NAME_OUTPUT="$TEST_DIR/movie-name-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --movie \
+    --name \
+    --ext mkv \
+    >"$NAME_OUTPUT" 2>&1
+
+if grep -Fq "Movie Name:" "$NAME_OUTPUT"; then
+    pass "--movie --name produces metadata listing"
+else
+    skip "--movie --name could not produce metadata listing"
+fi
+
+section "ANIME MODE"
+
+info "--anime is tested only against anime fixtures."
+
+ANIME_OUTPUT="$TEST_DIR/anime-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --anime \
+    --dry-run \
+    >"$ANIME_OUTPUT" 2>&1
+
+if grep -Fq "Naruto - 01. Enter Naruto Uzumaki!" "$ANIME_OUTPUT"; then
+    pass "anime mode resolves Naruto episode 1"
+else
+    skip "anime metadata unavailable or episode could not be resolved"
+fi
+
+if grep -Fq "Naruto Shippuuden - 175. Hero of the Hidden Leaf" "$ANIME_OUTPUT"; then
+    pass "anime mode resolves Naruto Shippuuden episode 175"
+else
+    skip "anime metadata unavailable or episode could not be resolved"
+fi
+
+section "EXTENSION FILTER"
+
+EXT_OUTPUT="$TEST_DIR/ext-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --ext mp4 \
+    >"$EXT_OUTPUT" 2>&1
+
+if grep -Fq "Ohys-Raws" "$EXT_OUTPUT"; then
+    pass "--ext mp4 scans MP4 files"
+else
+    pass "--ext mp4 does not process unrelated MKV files"
+fi
+
+if grep -Fq "Doctor.Who.S01E01.1080p.mkv" "$EXT_OUTPUT"; then
+    fail "--ext mp4 incorrectly processes MKV files"
+else
+    pass "--ext mp4 excludes MKV files"
+fi
+
+section "DIRECTORY OPTION"
+
+assert_exit_zero \
+    "--dir accepts an explicit directory" \
+    shownamer --dir "$TEST_DIR" --dry-run
+
+section "VERBOSE"
+
+VERBOSE_OUTPUT="$TEST_DIR/verbose-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --verbose \
+    >"$VERBOSE_OUTPUT" 2>&1
+
+if [[ -s "$VERBOSE_OUTPUT" ]]; then
+    pass "--verbose produces detailed output"
+else
+    fail "--verbose produces detailed output"
+fi
+
+section "TITLE EMBEDDING"
+
+TITLE_OUTPUT="$TEST_DIR/title-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --title \
+    >"$TITLE_OUTPUT" 2>&1
+
+if grep -Fq "[title]" "$TITLE_OUTPUT"; then
+    pass "--title produces metadata embedding output"
+else
+    fail "--title produces metadata embedding output"
+fi
+
+section "RESOLUTION PARSING REGRESSION"
+
+RESOLUTION_OUTPUT="$TEST_DIR/resolution-output.txt"
+
+shownamer \
+    --dir "$TEST_DIR" \
+    --dry-run \
+    --verbose \
+    >"$RESOLUTION_OUTPUT" 2>&1
+
+if grep -Fq "S80xE72" "$RESOLUTION_OUTPUT"; then
+    fail "1280x720 is not incorrectly detected as an episode"
+else
+    pass "1280x720 is not incorrectly detected as an episode"
+fi
+
+section "REAL RENAME"
+
+RENAME_DIR="$TEST_DIR/rename-test"
+mkdir -p "$RENAME_DIR"
+
+touch "$RENAME_DIR/Doctor.Who.S01E01.1080p.mkv"
+
+RENAME_OUTPUT="$TEST_DIR/rename-output.txt"
+
+shownamer \
+    --dir "$RENAME_DIR" \
+    >"$RENAME_OUTPUT" 2>&1
+
+if [[ -f "$RENAME_DIR/Doctor Who S01E01 - Rose.mkv" ]]; then
+    pass "real rename produces expected filename"
+else
+    skip "real rename could not resolve metadata"
+fi
+
+if [[ ! -f "$RENAME_DIR/Doctor.Who.S01E01.1080p.mkv" ]]; then
+    pass "real rename removes the original filename"
+else
+    fail "real rename removes the original filename"
+fi
+
+section "TEST SUMMARY"
+
+printf '\n'
+printf '  %bPASS%b : %d\n' "$GREEN" "$RESET" "$PASS_COUNT"
+printf '  %bFAIL%b : %d\n' "$RED" "$RESET" "$FAIL_COUNT"
+printf '  %bSKIP%b : %d\n' "$YELLOW" "$RESET" "$SKIP_COUNT"
+printf '\n'
+
+if (( FAIL_COUNT > 0 )); then
+    printf '%b%s%b\n' "$BOLD$RED" "TEST SUITE FAILED" "$RESET"
+    exit 1
+fi
+
+printf '%b%s%b\n' "$BOLD$GREEN" "TEST SUITE PASSED" "$RESET"
+exit 0

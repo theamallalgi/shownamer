@@ -25,3 +25,9 @@ dependencies = [
 
 [project.scripts]
 shownamer = "shownamer.__main__:main"
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
