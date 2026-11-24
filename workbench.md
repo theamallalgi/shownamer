@@ -165,3 +165,4 @@ class Provider(Protocol):
 ## Log
 
 - 2026-11-24: decision 4 revised (mkvpropedit in, EBML patcher out). P0 next.
+- 2026-11-24: findings verified offline, E1-E6 added, issues mapped (#10,#6,#7 -> P2/P3; #4 -> 2.0; #5 -> 3.0). P0 step 1 (parser tests) done. Next: recorded API fixtures and golden CLI output.

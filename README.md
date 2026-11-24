@@ -18,7 +18,7 @@ The philosophy behind Shownamer is simplicity. It's designed to work "out of the
 
 ## Installation
 
-Installing Shownamer is as simple as running a single command. All you need is Python 3.7 or higher.
+Installing Shownamer is as simple as running a single command. All you need is Python 3.11 or higher.
 
 #### Using **PIP**
 ```bash

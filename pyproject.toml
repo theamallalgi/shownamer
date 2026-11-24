@@ -10,7 +10,7 @@ authors = [
 ]
 description = "A powerful yet lightweight command-line tool that automatically renames your TV show and movie files."
 readme = "README.md"
-requires-python = ">=3.7"
+requires-python = ">=3.11"
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
@@ -19,8 +19,8 @@ classifiers = [
 dependencies = [
     "requests",
     "mutagen",
-    "tomli; python_version < '3.11'",
-    "importlib-metadata; python_version < '3.8'",
+    # "tomli; python_version < '3.11'",
+    # "importlib-metadata; python_version < '3.8'",
 ]
 
 [project.scripts]
