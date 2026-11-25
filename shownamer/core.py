@@ -7,7 +7,6 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from typing import Any
 
 from . import api, titleEmbed, utils
 from .executor import execute_rename
@@ -23,6 +22,7 @@ from .report import (
     format_ranges,
     list_detected_media,
 )
+from .scan import scan_directory
 
 
 def process_directory(args: RenameArgs) -> None:
@@ -30,11 +30,7 @@ def process_directory(args: RenameArgs) -> None:
         list_detected_media(args.dir, args.ext, args.movie, args)
         return
 
-    filenames = [
-        filename
-        for filename in os.listdir(args.dir)
-        if os.path.splitext(filename)[1][1:].lower() in [e.lower() for e in args.ext]
-    ]
+    filenames = scan_directory(args.dir, args.ext)
 
     if not args.anime:
         for filename in filenames:
