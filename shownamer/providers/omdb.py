@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import requests
+
+OMDB_KEY_FILE = Path.home() / ".shownamer_omdb_key"
+OMDB_URL = "http://www.omdbapi.com/"
+
+_omdb_key_cache: dict[str, bool | str | None] = {
+    "checked": False,
+    "key": None,
+}
+
+
+def get_omdb_key() -> str | None:
+    if OMDB_KEY_FILE.exists():
+        return OMDB_KEY_FILE.read_text().strip()
+
+    if _omdb_key_cache["checked"]:
+        return _omdb_key_cache["key"]  # type: ignore[return-value]
+
+    print("OMDb is used as a fallback movie source when TMDb has no key or no match.")
+    print("Get a free OMDb API key from http://www.omdbapi.com/apikey.aspx")
+    key = input("Add OMDb key (n or empty to skip): ").strip()
+
+    _omdb_key_cache["checked"] = True
+
+    if not key or key.lower() == "n":
+        return None
+
+    OMDB_KEY_FILE.write_text(key)
+    _omdb_key_cache["key"] = key
+
+    return key
+
+
+def get_stored_omdb_key() -> str | None:
+    if OMDB_KEY_FILE.exists():
+        key = OMDB_KEY_FILE.read_text().strip()
+        return key or None
+
+    return None
+
+
+def fetch_omdb_metadata(
+    title: str,
+    year: str | None = None,
+    api_key: str | None = None,
+) -> dict[str, Any] | None:
+    params: dict[str, str | None] = {
+        "t": title,
+        "apikey": api_key,
+        "type": "movie",
+    }
+
+    if year:
+        params["y"] = year
+
+    try:
+        response = requests.get(
+            OMDB_URL,
+            params=params,
+            timeout=8,
+        )
+
+        data = response.json()
+
+        if data.get("Response") == "True":
+            data["Source"] = "omdb"
+            return data
+
+    except (requests.exceptions.RequestException, ValueError) as e:
+        print(f"[!] OMDb lookup failed: {e}")
+
+    return None
+
+
+def fetch_omdb_metadata_by_imdb_id(
+    imdb_id: str,
+    api_key: str | None = None,
+) -> dict[str, Any] | None:
+    params: dict[str, str | None] = {
+        "i": imdb_id,
+        "apikey": api_key,
+    }
+
+    try:
+        response = requests.get(
+            OMDB_URL,
+            params=params,
+            timeout=8,
+        )
+
+        data = response.json()
+
+        if data.get("Response") == "True":
+            return data
+
+    except (requests.exceptions.RequestException, ValueError) as e:
+        print(f"[!] OMDb lookup failed: {e}")
+
+    return None

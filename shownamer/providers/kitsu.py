@@ -2,74 +2,98 @@ from __future__ import annotations
 
 from typing import Any
 
-from shownamer.api import get_anime_episode, search_anime
-from shownamer.parsing.anime import parse_anime_filename
+import requests
 
-_anime_cache: dict[str, dict[str, Any] | None] = {}
+KITSU_URL = "https://kitsu.io/api/edge"
 
-
-def find_best_anime(query: str) -> dict[str, Any] | None:
-    cache_key = query.casefold().strip()
-
-    if cache_key in _anime_cache:
-        return _anime_cache[cache_key]
-
-    results = search_anime(query)
-
-    query = query.casefold().strip()
-
-    best = None
-    best_score = -1
-
-    for anime in results:
-        if anime["type"].lower() != "tv":
-            continue
-
-        titles = anime["titles"]
-
-        candidates = {
-            anime["title"],
-            titles.get("en"),
-            titles.get("en_jp"),
-            titles.get("en_us"),
-        }
-
-        candidates = {title.casefold().strip() for title in candidates if title}
-
-        if query in candidates:
-            score = 1000
-        elif any(query in title or title in query for title in candidates):
-            score = 600
-        else:
-            score = 0
-
-        if score > best_score:
-            best = anime
-            best_score = score
-
-    _anime_cache[cache_key] = best
-
-    return best
+_anime_search_cache: dict[str, list[dict[str, Any]]] = {}
+_anime_episode_cache: dict[tuple[str, int], dict[str, Any] | None] = {}
 
 
-def get_anime_metadata(filename: str) -> dict[str, Any] | None:
-    file_info = parse_anime_filename(filename)
+def search_anime(query: str) -> list[dict[str, Any]]:
+    if query in _anime_search_cache:
+        return _anime_search_cache[query]
 
-    anime = find_best_anime(file_info["title"])
-
-    if not anime:
-        return None
-
-    episode = get_anime_episode(
-        anime["id"],
-        file_info["episode"],
+    response = requests.get(
+        f"{KITSU_URL}/anime",
+        params={
+            "filter[text]": query,
+            "page[limit]": 5,
+        },
+        timeout=(5, 10),
     )
 
-    if not episode:
-        return None
+    response.raise_for_status()
 
-    return {
-        "title": anime["title"],
-        "episode": episode["number"],
-        "episode_title": episode["title"],
-    }
+    results: list[dict[str, Any]] = []
+
+    for item in response.json()["data"]:
+        attributes = item["attributes"]
+
+        results.append(
+            {
+                "id": item["id"],
+                "title": attributes["canonicalTitle"],
+                "titles": attributes["titles"],
+                "type": attributes["subtype"],
+                "episodes": attributes["episodeCount"],
+            }
+        )
+
+    _anime_search_cache[query] = results
+
+    return results
+
+
+def get_anime_episode(
+    anime_id: str,
+    episode_number: int,
+) -> dict[str, Any] | None:
+    cache_key = (anime_id, episode_number)
+
+    if cache_key in _anime_episode_cache:
+        return _anime_episode_cache[cache_key]
+
+    try:
+        response = requests.get(
+            f"{KITSU_URL}/anime/{anime_id}/episodes",
+            params={
+                "filter[number]": episode_number,
+                "page[limit]": 1,
+            },
+            timeout=(5, 10),
+        )
+
+        response.raise_for_status()
+
+        data = response.json().get("data", [])
+
+        if not data:
+            _anime_episode_cache[cache_key] = None
+            return None
+
+        attributes = data[0].get("attributes", {})
+        number = attributes.get("number")
+
+        if number is None:
+            _anime_episode_cache[cache_key] = None
+            return None
+
+        title = (
+            attributes.get("canonicalTitle")
+            or attributes.get("titles", {}).get("en")
+            or attributes.get("titles", {}).get("en_jp")
+            or f"Episode {number}"
+        )
+
+        episode = {
+            "number": int(number),
+            "title": title,
+        }
+
+        _anime_episode_cache[cache_key] = episode
+
+        return episode
+
+    except requests.exceptions.RequestException:
+        return None

@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import os
-import shutil
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from . import api, titleEmbed, utils
+from .executor import execute_rename
 from .model import RenameArgs
 from .renamer import (
     _buildTitleStr,
@@ -69,43 +69,10 @@ def process_file(
 
     # Anime
     if args.anime:
-        new_name = rename_anime(
-            raw_stem,
-            filename,
-            args,
-        )
+        new_name = rename_anime(raw_stem, filename, args)
 
-        if not new_name:
-            return
-
-        file_ext = os.path.splitext(filename)[1]
-        new_filename = new_name + file_ext
-        new_filepath = os.path.join(
-            args.dir,
-            new_filename,
-        )
-
-        if filename == new_filename:
-            print(f"[skip] '{filename}' already matches the target name.")
-
-        elif not args.dry_run:
-            if os.path.exists(new_filepath):
-                print(f"[skip] '{new_filename}' already exists.")
-
-            else:
-                try:
-                    print(f"[rename] '{filename}' → '{new_filename}'")
-
-                    shutil.move(
-                        file_path,
-                        new_filepath,
-                    )
-
-                except OSError as e:
-                    print(f"  → [!] Error renaming file: {e}")
-
-        else:
-            print(f"[rename] '{filename}' → '{new_filename}'")
+        if new_name:
+            execute_rename(filename, new_name, args)
 
         return
 
@@ -123,9 +90,7 @@ def process_file(
 
     file_info["raw"] = raw_stem
 
-    rename_succeeded = False
     new_name = ""
-    new_filepath: str = file_path
 
     if args.movie:
         new_name = rename_movie(
@@ -140,37 +105,15 @@ def process_file(
                 args,
             )
 
+    new_filepath = file_path
+    rename_succeeded = False
+
     if new_name:
-        file_ext = os.path.splitext(filename)[1]
-        new_filename = new_name + file_ext
-        new_filepath = os.path.join(
-            args.dir,
-            new_filename,
+        new_filepath, rename_succeeded = execute_rename(
+            filename,
+            new_name,
+            args,
         )
-
-        if filename == new_filename:
-            print(f"[skip] '{filename}' already matches the target name.")
-
-        elif not args.dry_run:
-            if os.path.exists(new_filepath):
-                print(f"[skip] '{new_filename}' already exists.")
-
-            else:
-                try:
-                    print(f"[rename] '{filename}' → '{new_filename}'")
-
-                    shutil.move(
-                        file_path,
-                        new_filepath,
-                    )
-
-                    rename_succeeded = True
-
-                except OSError as e:
-                    print(f"  → [!] Error renaming file: {e}")
-
-        else:
-            print(f"[rename] '{filename}' → '{new_filename}'")
 
     if args.title:
         resolved_name = new_name if new_name else os.path.splitext(filename)[0]

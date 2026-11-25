@@ -6,7 +6,7 @@ from . import api, titleEmbed, utils
 from .metadata import resolve_movie_metadata
 from .model import RenameArgs
 from .parsing.anime import parse_anime_filename
-from .providers.kitsu import get_anime_metadata
+from .providers.anime import get_anime_metadata
 
 
 def _buildTitleStr(
