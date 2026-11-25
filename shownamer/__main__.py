@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import argparse
-from typing import Any, Iterable, cast
+from typing import Any, Iterable, Sequence, cast
 
 from . import __version__
-from .core import RenameArgs, process_directory
+from .core import process_directory
+from .model import RenameArgs
 
 # import sys
 
@@ -47,7 +48,7 @@ class _Fmt(argparse.RawTextHelpFormatter):
         return ""
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="shownamer",
         add_help=False,
@@ -140,7 +141,7 @@ def main() -> None:
         help="Print version and exit.",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     process_directory(cast(RenameArgs, args))
 
 

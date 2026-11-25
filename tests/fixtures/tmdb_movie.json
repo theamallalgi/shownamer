@@ -1,0 +1,42 @@
+{
+  "id": 27205,
+  "title": "Inception",
+  "release_date": "2010-07-15",
+  "tagline": "Your mind is the scene of the crime.",
+  "runtime": 148,
+  "overview": "A thief who steals corporate secrets through dream-sharing technology.",
+  "original_language": "en",
+  "genres": [
+    { "id": 28, "name": "Action" },
+    { "id": 878, "name": "Science Fiction" }
+  ],
+  "production_countries": [
+    { "iso_3166_1": "US", "name": "United States of America" }
+  ],
+  "production_companies": [{ "id": 1, "name": "Warner Bros." }],
+  "belongs_to_collection": null,
+  "credits": {
+    "crew": [
+      { "name": "Christopher Nolan", "job": "Director" },
+      { "name": "Christopher Nolan", "job": "Writer" }
+    ],
+    "cast": [
+      { "name": "Leonardo DiCaprio" },
+      { "name": "Joseph Gordon-Levitt" },
+      { "name": "Elliot Page" }
+    ]
+  },
+  "release_dates": {
+    "results": [
+      {
+        "iso_3166_1": "US",
+        "release_dates": [{ "certification": "PG-13" }]
+      }
+    ]
+  },
+  "external_ids": {
+    "imdb_id": "tt1375666"
+  },
+  "vote_average": 8.4,
+  "revenue": 839000000
+}

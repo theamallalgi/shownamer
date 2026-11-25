@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "id": "1",
+      "attributes": {
+        "canonicalTitle": "Naruto",
+        "titles": {
+          "en": "Naruto",
+          "en_jp": "Naruto",
+          "en_us": "Naruto"
+        },
+        "subtype": "TV",
+        "episodeCount": 220
+      }
+    }
+  ]
+}
