@@ -11,6 +11,7 @@ from pathlib import Path
 from . import api, titleEmbed, utils
 from .executor import execute_rename
 from .model import RenameArgs
+from .parsing.adapters import parse_media
 from .renamer import (
     _buildTitleStr,
     rename_anime,
@@ -73,33 +74,15 @@ def process_file(
         return
 
     # Movies / TV shows
-    file_info = utils.parse_filename(
-        raw_stem,
-        args.movie,
-    )
+    parsed = parse_media(raw_stem, "movie" if args.movie else "show")
 
-    if not file_info:
+    if parsed is None:
         if args.verbose:
             print(f"[skip] Could not parse file information from '{filename}'")
 
         return
 
-    file_info["raw"] = raw_stem
-
-    new_name = ""
-
-    if args.movie:
-        new_name = rename_movie(
-            file_info,
-            args,
-        )
-
-    else:
-        if not file_info.get("is_movie"):
-            new_name = rename_show(
-                file_info,
-                args,
-            )
+    new_name = (rename_movie if args.movie else rename_show)(parsed, args)
 
     new_filepath = file_path
     rename_succeeded = False
@@ -117,7 +100,7 @@ def process_file(
         title_str = _buildTitleStr(
             resolved_name,
             args,
-            file_info,
+            parsed,
         )
 
         if args.dry_run:

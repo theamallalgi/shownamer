@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
-
 from . import api, titleEmbed, utils
 from .metadata import resolve_movie_metadata
-from .model import RenameArgs
+from .model import ParsedMedia, RenameArgs
 from .parsing.anime import parse_anime_filename
 from .providers.anime import get_anime_metadata
 
@@ -12,7 +10,7 @@ from .providers.anime import get_anime_metadata
 def _buildTitleStr(
     resolvedName: str,
     args: RenameArgs,
-    fileInfo: dict[str, Any],
+    parsed: ParsedMedia,
 ) -> str:
     if args.format:
         return resolvedName
@@ -25,36 +23,34 @@ def _buildTitleStr(
             year.rstrip(")"),
         )
 
-    season = fileInfo.get("season", 1)
-    episode = fileInfo.get("episode", 1)
+    # INFO: show parsing always sets season and episode.
+    assert parsed.season is not None and parsed.episode is not None
 
     title = resolvedName.split(" - ", 1)[-1] if " - " in resolvedName else resolvedName
 
-    showName = fileInfo.get(
-        "name",
-        resolvedName,
-    )
-
     return titleEmbed.buildShowTitle(
-        showName,
-        season,
-        episode,
+        parsed.name,
+        parsed.season,
+        parsed.episode,
         title,
     )
 
 
 def rename_show(
-    file_info: dict[str, Any],
+    parsed: ParsedMedia,
     args: RenameArgs,
 ) -> str | None:
+    # INFO: show parsing always sets season and episode.
+    assert parsed.season is not None and parsed.episode is not None
+
     media_info = api.search_media(
-        file_info["name"],
+        parsed.name,
         "shows",
     )
 
     if not media_info:
         if args.verbose:
-            print(f"  → [API Error] Could not find show '{file_info['name']}'")
+            print(f"  → [API Error] Could not find show '{parsed.name}'")
 
         return None
 
@@ -62,16 +58,16 @@ def rename_show(
 
     episode_info = api.get_episode_by_number(
         show_id,
-        file_info["season"],
-        file_info["episode"],
+        parsed.season,
+        parsed.episode,
     )
 
     if not episode_info:
         if args.verbose:
             print(
                 f"  → [API Error] Could not find episode "
-                f"S{file_info['season']:02}"
-                f"E{file_info['episode']:02} "
+                f"S{parsed.season:02}"
+                f"E{parsed.episode:02} "
                 f"for '{media_info['name']}'"
             )
 
@@ -85,8 +81,8 @@ def rename_show(
                 media_info["name"],
                 args.char,
             ),
-            season=file_info["season"],
-            episode=file_info["episode"],
+            season=parsed.season,
+            episode=parsed.episode,
             title=utils.clean_show_name(
                 episode_info["name"],
                 args.char,
@@ -107,19 +103,19 @@ def rename_show(
 
 
 def rename_movie(
-    file_info: dict[str, Any],
+    parsed: ParsedMedia,
     args: RenameArgs,
 ) -> str | None:
     media_info = resolve_movie_metadata(
-        file_info["name"],
-        file_info["year"],
-        file_info["raw"],
+        parsed.name,
+        parsed.year,
+        parsed.raw_stem,
         args,
     )
 
     if not media_info:
         if args.verbose:
-            print(f"  → [API Error] Could not find movie '{file_info['name']}'")
+            print(f"  → [API Error] Could not find movie '{parsed.name}'")
 
         return None
 
