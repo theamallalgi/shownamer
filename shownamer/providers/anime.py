@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..parsing.anime import parse_anime_filename
 from .kitsu import get_anime_episode, search_anime
 
 _anime_cache: dict[str, dict[str, Any] | None] = {}
@@ -52,24 +51,22 @@ def find_best_anime(query: str) -> dict[str, Any] | None:
     return best
 
 
-def get_anime_metadata(filename: str) -> dict[str, Any] | None:
-    file_info = parse_anime_filename(filename)
-
-    anime = find_best_anime(file_info["title"])
+def get_anime_metadata(title: str, episode: int) -> dict[str, Any] | None:
+    anime = find_best_anime(title)
 
     if not anime:
         return None
 
-    episode = get_anime_episode(
+    episode_info = get_anime_episode(
         anime["id"],
-        file_info["episode"],
+        episode,
     )
 
-    if not episode:
+    if not episode_info:
         return None
 
     return {
         "title": anime["title"],
-        "episode": episode["number"],
-        "episode_title": episode["title"],
+        "episode": episode_info["number"],
+        "episode_title": episode_info["title"],
     }

@@ -392,17 +392,8 @@ def prepare_anime(
 
     monkeypatch.setattr(
         renamer,
-        "parse_anime_filename",
-        lambda filename: {
-            "title": "Dr. Stone",
-            "episode": 5,
-        },
-    )
-
-    monkeypatch.setattr(
-        renamer,
         "get_anime_metadata",
-        lambda filename: {
+        lambda title, episode: {
             "title": "Dr. Stone",
             "episode": 5,
             "episode_title": "The Stone World",

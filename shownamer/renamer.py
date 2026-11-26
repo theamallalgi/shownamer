@@ -3,7 +3,6 @@ from __future__ import annotations
 from . import api, titleEmbed, utils
 from .metadata import resolve_movie_metadata
 from .model import ParsedMedia, RenameArgs
-from .parsing.anime import parse_anime_filename
 from .providers.anime import get_anime_metadata
 
 
@@ -147,19 +146,17 @@ def rename_movie(
 
 
 def rename_anime(
-    raw_stem: str,
+    parsed: ParsedMedia,
     filename: str,
     args: RenameArgs,
 ) -> str | None:
-    file_info = parse_anime_filename(raw_stem)
-
-    if file_info["episode"] is None:
+    if parsed.episode is None:
         if args.verbose:
             print(f"[skip] Could not detect anime episode from '{filename}'")
 
         return None
 
-    anime_info = get_anime_metadata(raw_stem)
+    anime_info = get_anime_metadata(parsed.name, parsed.episode)
 
     if not anime_info:
         if args.verbose:
