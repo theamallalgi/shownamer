@@ -1,10 +1,10 @@
-from shownamer.model import ParsedMedia
+from shownamer.model import MediaMode, ParsedMedia
 from shownamer.parsing.anime import parse_anime_filename
 from shownamer.parsing.movie import extract_title_and_year
 from shownamer.parsing.show import parse_filename
 
 
-def parse_media(raw_stem: str, mode: str) -> ParsedMedia | None:
+def parse_media(raw_stem: str, mode: MediaMode) -> ParsedMedia | None:
     if mode == "movie":
         name, year = extract_title_and_year(raw_stem)
         return ParsedMedia(
