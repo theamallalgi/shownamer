@@ -1,6 +1,20 @@
 from __future__ import annotations
 
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+MediaMode = Literal["show", "movie", "anime"]
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedMedia:
+    mode: MediaMode
+    name: str
+    raw_stem: str
+    year: str | None = None
+    season: int | None = None
+    episode: int | None = None
+    episode_title: str | None = None
 
 
 class RenameArgs(Protocol):

@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from shownamer import __main__ as cli
 from shownamer import core, renamer
 
@@ -577,3 +579,11 @@ def test_anime_name_mode_uses_show_parser(
 
     # Current behavior: --name ignores --anime and uses the show parser.
     assert output == ""
+
+
+def test_movie_and_anime_are_mutually_exclusive(capsys: Any) -> None:
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--movie", "--anime"])
+
+    assert exc.value.code == 2
+    assert "--movie and --anime cannot be used together" in capsys.readouterr().err

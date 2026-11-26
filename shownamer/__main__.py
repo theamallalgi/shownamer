@@ -142,6 +142,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
 
     args = parser.parse_args(argv)
+
+    if args.movie and args.anime:
+        parser.error("--movie and --anime cannot be used together")
+
     process_directory(cast(RenameArgs, args))
 
 
