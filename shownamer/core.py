@@ -72,7 +72,7 @@ def process_file(
 
     if parsed is None:
         if args.verbose:
-            print(f"[skip] Could not parse file information from '{filename}'")
+            print(f"[skip] Cannot parse filename: '{filename}'")
 
         return
 
@@ -127,4 +127,4 @@ def process_file(
                     )
 
     elif args.verbose and not new_name:
-        print(f"[skip] No new name generated for '{filename}'")
+        print(f"[skip] No new name generated: '{filename}'")

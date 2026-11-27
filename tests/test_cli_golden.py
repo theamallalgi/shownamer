@@ -581,7 +581,7 @@ def test_movie_and_anime_are_mutually_exclusive(capsys: Any) -> None:
 
 
 # Characterization of the current --verbose skip and lookup failure messages.
-# The wording is intentionally pinned as-is; it is reviewed in a later commit.
+# Skip messages follow the "[skip] <Reason>: '<subject>'" convention.
 
 
 def test_verbose_show_unparseable(
@@ -603,8 +603,7 @@ def test_verbose_show_unparseable(
     )
 
     assert output == (
-        "Processing: random_name.mkv\n"
-        "[skip] Could not parse file information from 'random_name.mkv'\n"
+        "Processing: random_name.mkv\n[skip] Cannot parse filename: 'random_name.mkv'\n"
     )
 
 
@@ -634,8 +633,8 @@ def test_verbose_show_not_found(
 
     assert output == (
         "Processing: Doctor.Who.S01E01.1080p.mkv\n"
-        "  → [API Error] Could not find show 'Doctor Who'\n"
-        "[skip] No new name generated for 'Doctor.Who.S01E01.1080p.mkv'\n"
+        "[skip] Show not found: 'Doctor Who'\n"
+        "[skip] No new name generated: 'Doctor.Who.S01E01.1080p.mkv'\n"
     )
 
 
@@ -671,8 +670,8 @@ def test_verbose_episode_not_found(
 
     assert output == (
         "Processing: Doctor.Who.S01E01.1080p.mkv\n"
-        "  → [API Error] Could not find episode S01E01 for 'Doctor Who'\n"
-        "[skip] No new name generated for 'Doctor.Who.S01E01.1080p.mkv'\n"
+        "[skip] Episode not found: S01E01 of 'Doctor Who'\n"
+        "[skip] No new name generated: 'Doctor.Who.S01E01.1080p.mkv'\n"
     )
 
 
@@ -703,8 +702,8 @@ def test_verbose_movie_not_found(
 
     assert output == (
         "Processing: Inception.2010.1080p.mkv\n"
-        "  → [API Error] Could not find movie 'Inception'\n"
-        "[skip] No new name generated for 'Inception.2010.1080p.mkv'\n"
+        "[skip] Movie not found: 'Inception'\n"
+        "[skip] No new name generated: 'Inception.2010.1080p.mkv'\n"
     )
 
 
@@ -736,7 +735,7 @@ def test_verbose_anime_episode_not_detected(
 
     assert output == (
         "Processing: [Grp] Dr. Stone [1080p].mkv\n"
-        "[skip] Could not detect anime episode from '[Grp] Dr. Stone [1080p].mkv'\n"
+        "[skip] Episode not detected: '[Grp] Dr. Stone [1080p].mkv'\n"
     )
 
 
@@ -767,5 +766,5 @@ def test_verbose_anime_metadata_not_found(
 
     assert output == (
         "Processing: [Grp] Dr. Stone - 05 [1080p].mkv\n"
-        "[skip] Could not resolve anime metadata for '[Grp] Dr. Stone - 05 [1080p].mkv'\n"
+        "[skip] Anime metadata not found: '[Grp] Dr. Stone - 05 [1080p].mkv'\n"
     )

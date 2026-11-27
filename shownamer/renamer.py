@@ -49,7 +49,7 @@ def rename_show(
 
     if not media_info:
         if args.verbose:
-            print(f"  → [API Error] Could not find show '{parsed.name}'")
+            print(f"[skip] Show not found: '{parsed.name}'")
 
         return None
 
@@ -64,10 +64,10 @@ def rename_show(
     if not episode_info:
         if args.verbose:
             print(
-                f"  → [API Error] Could not find episode "
+                f"[skip] Episode not found: "
                 f"S{parsed.season:02}"
                 f"E{parsed.episode:02} "
-                f"for '{media_info['name']}'"
+                f"of '{media_info['name']}'"
             )
 
         return None
@@ -114,7 +114,7 @@ def rename_movie(
 
     if not media_info:
         if args.verbose:
-            print(f"  → [API Error] Could not find movie '{parsed.name}'")
+            print(f"[skip] Movie not found: '{parsed.name}'")
 
         return None
 
@@ -152,7 +152,7 @@ def rename_anime(
 ) -> str | None:
     if parsed.episode is None:
         if args.verbose:
-            print(f"[skip] Could not detect anime episode from '{filename}'")
+            print(f"[skip] Episode not detected: '{filename}'")
 
         return None
 
@@ -160,7 +160,7 @@ def rename_anime(
 
     if not anime_info:
         if args.verbose:
-            print(f"[skip] Could not resolve anime metadata for '{filename}'")
+            print(f"[skip] Anime metadata not found: '{filename}'")
 
         return None
 
