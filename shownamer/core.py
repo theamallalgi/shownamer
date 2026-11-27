@@ -73,24 +73,12 @@ def process_file(
 
         return
 
-    # Anime
-    if args.anime:
+    if mode == "anime":
         new_name = rename_anime(parsed, filename, args)
-
-        if new_name:
-            execute_rename(filename, new_name, args)
-
-        return
-
-    # Movies / TV shows
-    new_name = (rename_movie if args.movie else rename_show)(parsed, args)
-    if parsed is None:
-        if args.verbose:
-            print(f"[skip] Could not parse file information from '{filename}'")
-
-        return
-
-    new_name = (rename_movie if args.movie else rename_show)(parsed, args)
+    elif mode == "movie":
+        new_name = rename_movie(parsed, args)
+    else:
+        new_name = rename_show(parsed, args)
 
     new_filepath = file_path
     rename_succeeded = False
@@ -101,6 +89,11 @@ def process_file(
             new_name,
             args,
         )
+
+    # FIXME(#12): anime does not support --title yet. Remove this guard
+    # together with the #12 fix.
+    if mode == "anime":
+        return
 
     if args.title:
         resolved_name = new_name if new_name else os.path.splitext(filename)[0]
