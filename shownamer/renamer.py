@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from . import api, titleEmbed, utils
 from .metadata import resolve_movie_metadata
 from .model import ParsedMedia, RenameArgs
@@ -20,6 +22,22 @@ def _buildTitleStr(
         return titleEmbed.buildMovieTitle(
             name,
             year.rstrip(")"),
+        )
+
+    if parsed.mode == "anime":
+        # INFO: only reached for resolved names (see process_file), so the
+        # episode is set. The default anime name is "<title> - <NN>. <episode title>".
+        assert parsed.episode is not None
+
+        match = re.search(r" - \d+\. (.+)$", resolvedName)
+        title = match.group(1) if match else resolvedName
+
+        # INFO: the anime parser discards the season (A6), so it defaults to 1.
+        return titleEmbed.buildShowTitle(
+            parsed.name,
+            1,
+            parsed.episode,
+            title,
         )
 
     # INFO: show parsing always sets season and episode.
@@ -166,17 +184,23 @@ def rename_anime(
 
     format_str = args.format or "{title} - {episode:02}. {episode_title}"
 
+    series = utils.clean_show_name(
+        anime_info["title"],
+        args.char,
+    )
+
     try:
         return format_str.format(
-            title=utils.clean_show_name(
-                anime_info["title"],
-                args.char,
-            ),
+            name=series,
+            title=series,
+            # INFO: the anime parser discards the season (A6), so it defaults to 1.
+            season=1,
             episode=anime_info["episode"],
             episode_title=utils.clean_show_name(
                 anime_info["episode_title"],
                 args.char,
             ),
+            year=anime_info.get("year") or "N/A",
         )
 
     except KeyError as e:

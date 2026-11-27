@@ -395,6 +395,7 @@ def prepare_anime(
         "get_anime_metadata",
         lambda title, episode: {
             "title": "Dr. Stone",
+            "year": "2019",
             "episode": 5,
             "episode_title": "The Stone World",
         },
@@ -456,7 +457,7 @@ def test_anime_custom_format_output(
     assert source.exists()
 
 
-def test_anime_title_flag_is_ignored(
+def test_anime_title_flag_embeds_title(
     monkeypatch: Any,
     tmp_path: Path,
     capsys: Any,
@@ -478,13 +479,68 @@ def test_anime_title_flag_is_ignored(
     assert output == (
         "[rename] '[Grp] Dr. Stone - 05 [1080p].mkv' "
         "→ 'Dr. Stone - 05. The Stone World.mkv'\n"
+        "  → [title] Would embed: S01xE05 - The Stone World\n"
     )
 
-    assert "[title]" not in output
     assert source.exists()
 
 
-def test_anime_rejects_show_format_placeholders(
+def test_anime_title_with_custom_format(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    prepare_anime(monkeypatch, tmp_path)
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--anime",
+        "--title",
+        "--dry-run",
+        "--ext",
+        "mkv",
+        "--format",
+        "{title} - {episode:02}",
+    )
+
+    assert output == (
+        "[rename] '[Grp] Dr. Stone - 05 [1080p].mkv' → 'Dr. Stone - 05.mkv'\n"
+        "  → [title] Would embed: Dr. Stone - 05\n"
+    )
+
+
+def test_anime_title_skipped_when_unresolved(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    prepare_anime(monkeypatch, tmp_path)
+
+    monkeypatch.setattr(
+        renamer,
+        "get_anime_metadata",
+        lambda title, episode: None,
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--anime",
+        "--title",
+        "--dry-run",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == ""
+
+
+def test_anime_accepts_show_format_placeholders(
     monkeypatch: Any,
     tmp_path: Path,
     capsys: Any,
@@ -504,7 +560,70 @@ def test_anime_rejects_show_format_placeholders(
         "{name} S{season:02}E{episode:02}",
     )
 
-    assert output == ("[!] Unknown placeholder in --format: 'name'\n")
+    assert output == (
+        "[rename] '[Grp] Dr. Stone - 05 [1080p].mkv' → 'Dr. Stone S01E05.mkv'\n"
+    )
+
+
+def test_anime_year_placeholder(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    prepare_anime(monkeypatch, tmp_path)
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--anime",
+        "--dry-run",
+        "--ext",
+        "mkv",
+        "--format",
+        "{name} ({year}) - {episode:02}",
+    )
+
+    assert output == (
+        "[rename] '[Grp] Dr. Stone - 05 [1080p].mkv' → 'Dr. Stone (2019) - 05.mkv'\n"
+    )
+
+
+def test_anime_year_placeholder_missing(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    prepare_anime(monkeypatch, tmp_path)
+
+    monkeypatch.setattr(
+        renamer,
+        "get_anime_metadata",
+        lambda title, episode: {
+            "title": "Dr. Stone",
+            "year": None,
+            "episode": 5,
+            "episode_title": "The Stone World",
+        },
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--anime",
+        "--dry-run",
+        "--ext",
+        "mkv",
+        "--format",
+        "{name} ({year}) - {episode:02}",
+    )
+
+    assert output == (
+        "[rename] '[Grp] Dr. Stone - 05 [1080p].mkv' → 'Dr. Stone (N/A) - 05.mkv'\n"
+    )
 
 
 def test_movie_title_dry_run_output(
@@ -736,6 +855,7 @@ def test_verbose_anime_episode_not_detected(
     assert output == (
         "Processing: [Grp] Dr. Stone [1080p].mkv\n"
         "[skip] Episode not detected: '[Grp] Dr. Stone [1080p].mkv'\n"
+        "[skip] No new name generated: '[Grp] Dr. Stone [1080p].mkv'\n"
     )
 
 
@@ -767,4 +887,5 @@ def test_verbose_anime_metadata_not_found(
     assert output == (
         "Processing: [Grp] Dr. Stone - 05 [1080p].mkv\n"
         "[skip] Anime metadata not found: '[Grp] Dr. Stone - 05 [1080p].mkv'\n"
+        "[skip] No new name generated: '[Grp] Dr. Stone - 05 [1080p].mkv'\n"
     )

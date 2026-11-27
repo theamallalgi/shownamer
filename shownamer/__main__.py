@@ -113,8 +113,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             "Custom filename format string.\n"
             "  Show keys:     {name} {season} {episode} {title} {year}\n"
             "  Movie keys:    {name} {year} {director} {genre}\n"
+            "  Anime keys:    {name} {season} {episode} {episode_title} {year}\n"
+            "                 ({title} is an alias of {name})\n"
             "  Show default:  {name} S{season:02}E{episode:02} - {title}\n"
-            "  Movie default: {name} ({year})"
+            "  Movie default: {name} ({year})\n"
+            "  Anime default: {title} - {episode:02}. {episode_title}"
         ),
     )
     g.add_argument(
@@ -128,8 +131,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help=(
             "Embed media title into file metadata after renaming.\n"
-            "  Show: S02xE12 - Title  |  Movie: Name (Year)\n"
-            "  Compatible with --format and --movie."
+            "  Show: S02xE12 - Title  |  Movie: Name (Year)  |  Anime: S01xE05 - Title\n"
+            "  Compatible with --format, --movie and --anime."
         ),
     )
     g.add_argument("-h", "--help", action="help", help="Print this help message.")

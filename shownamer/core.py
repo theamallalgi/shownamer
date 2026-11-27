@@ -93,12 +93,9 @@ def process_file(
             args,
         )
 
-    # FIXME(#12): anime does not support --title yet. Remove this guard
-    # together with the #12 fix.
-    if mode == "anime":
-        return
-
-    if args.title:
+    # INFO: anime embeds a title only for resolved names. Show and movie keep
+    # their existing fallback to the original filename stem.
+    if args.title and (new_name or mode != "anime"):
         resolved_name = new_name if new_name else os.path.splitext(filename)[0]
 
         title_str = _buildTitleStr(
