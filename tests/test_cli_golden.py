@@ -813,6 +813,10 @@ def test_verbose_movie_not_found(
         "--dir",
         str(tmp_path),
         "--movie",
+        "--tmdb-api-key",
+        "test-key",
+        "--api-key",
+        "test-key",
         "--dry-run",
         "--verbose",
         "--ext",
@@ -889,3 +893,45 @@ def test_verbose_anime_metadata_not_found(
         "[skip] Anime metadata not found: '[Grp] Dr. Stone - 05 [1080p].mkv'\n"
         "[skip] No new name generated: '[Grp] Dr. Stone - 05 [1080p].mkv'\n"
     )
+
+
+def test_movie_omdb_key_only_does_not_prompt_for_tmdb(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    source = tmp_path / "Inception.2010.1080p.mkv"
+    source.touch()
+
+    def no_prompt(prompt: str = "") -> str:
+        raise AssertionError(f"unexpected prompt: {prompt}")
+
+    monkeypatch.setattr("builtins.input", no_prompt)
+    monkeypatch.setattr(core.api, "get_stored_tmdb_key", lambda: None)
+    monkeypatch.setattr(core.api, "get_stored_omdb_key", lambda: None)
+    monkeypatch.setattr(
+        core.api,
+        "fetch_omdb_metadata",
+        lambda title, year, api_key: {
+            "Title": "Inception",
+            "Year": "2010",
+            "Director": "Christopher Nolan",
+            "Genre": "Action, Science Fiction",
+        },
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--movie",
+        "--api-key",
+        "test-key",
+        "--dry-run",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == ("[rename] 'Inception.2010.1080p.mkv' → 'Inception (2010).mkv'\n")
+    assert source.exists()

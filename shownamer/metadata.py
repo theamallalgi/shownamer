@@ -6,6 +6,19 @@ from . import api, utils
 from .model import RenameArgs
 
 
+def resolve_movie_keys(args: RenameArgs) -> None:
+    # INFO: resolves the movie API keys once, before any file is processed, and
+    # INFO: writes the effective keys back onto args. A key given on the command
+    # INFO: line disables prompting; stored key files are still used silently.
+    prompt = not (args.tmdb_api_key or args.api_key)
+
+    if not args.tmdb_api_key:
+        args.tmdb_api_key = api.get_tmdb_key() if prompt else api.get_stored_tmdb_key()
+
+    if not args.api_key:
+        args.api_key = api.get_omdb_key() if prompt else api.get_stored_omdb_key()
+
+
 def resolve_movie_metadata(
     name: str,
     year: str | None,
@@ -15,8 +28,7 @@ def resolve_movie_metadata(
     # INFO: hierarchy: tmdb > omdb (both optional)
     # INFO: if omdb key is stored (not prompted here), hybrid enrichment is applyed.
 
-    tmdb_key_raw = args.tmdb_api_key or api.get_tmdb_key()
-    tmdb_key: str | None = tmdb_key_raw if isinstance(tmdb_key_raw, str) else None
+    tmdb_key = args.tmdb_api_key
 
     omdb_hint_key = api.get_stored_omdb_key()
 
@@ -57,9 +69,7 @@ def resolve_movie_metadata(
     elif args.verbose:
         print("  → [TMDb] Skipped (no key configured)")
 
-    omdb_key_raw = args.api_key or api.get_omdb_key()
-
-    omdb_key: str | None = omdb_key_raw if isinstance(omdb_key_raw, str) else None
+    omdb_key = args.api_key
 
     if not omdb_key:
         if args.verbose:

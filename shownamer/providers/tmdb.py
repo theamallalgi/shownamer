@@ -38,6 +38,14 @@ def get_tmdb_key() -> str | None:
     return key
 
 
+def get_stored_tmdb_key() -> str | None:
+    if TMDB_KEY_FILE.exists():
+        key = TMDB_KEY_FILE.read_text().strip()
+        return key or None
+
+    return None
+
+
 def _tmdb_names(items: list[dict[str, Any]]) -> str:
     return ", ".join(item.get("name", "") for item in items if item.get("name"))
 
