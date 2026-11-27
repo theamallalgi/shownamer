@@ -67,6 +67,7 @@ def get_anime_metadata(title: str, episode: int) -> dict[str, Any] | None:
 
     return {
         "title": anime["title"],
+        "year": anime["year"],
         "episode": episode_info["number"],
         "episode_title": episode_info["title"],
     }

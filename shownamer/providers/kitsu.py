@@ -29,6 +29,7 @@ def search_anime(query: str) -> list[dict[str, Any]]:
 
     for item in response.json()["data"]:
         attributes = item["attributes"]
+        start_date = attributes.get("startDate")
 
         results.append(
             {
@@ -37,6 +38,7 @@ def search_anime(query: str) -> list[dict[str, Any]]:
                 "titles": attributes["titles"],
                 "type": attributes["subtype"],
                 "episodes": attributes["episodeCount"],
+                "year": start_date[:4] if start_date else None,
             }
         )
 

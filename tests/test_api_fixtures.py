@@ -157,6 +157,7 @@ def test_kitsu_search_anime(monkeypatch: Any) -> None:
     assert result[0]["title"] == "Naruto"
     assert result[0]["type"] == "TV"
     assert result[0]["episodes"] == 220
+    assert result[0]["year"] == "2002"
 
     assert len(calls) == 1
     assert calls[0][0] == f"{api.KITSU_URL}/anime"
@@ -193,6 +194,59 @@ def test_kitsu_get_anime_episode(monkeypatch: Any) -> None:
         "page[limit]": 1,
     }
     assert calls[0][1]["timeout"] == (5, 10)
+
+
+def test_kitsu_search_anime_without_start_date(monkeypatch: Any) -> None:
+    search_data = load_fixture("kitsu_search.json")
+    del search_data["data"][0]["attributes"]["startDate"]
+
+    # INFO: unique query, because the Kitsu search cache is keyed by query.
+    monkeypatch.setattr(
+        api.requests,
+        "get",
+        lambda url, **kwargs: MockResponse(search_data),
+    )
+
+    result = api.search_anime("Naruto (no date)")
+
+    assert result[0]["year"] is None
+
+
+def test_get_anime_metadata_includes_year(monkeypatch: Any) -> None:
+    from shownamer.providers import anime as anime_provider
+
+    monkeypatch.setattr(anime_provider, "_anime_cache", {})
+
+    monkeypatch.setattr(
+        anime_provider,
+        "search_anime",
+        lambda query: [
+            {
+                "id": "1",
+                "title": "Naruto",
+                "titles": {"en": "Naruto"},
+                "type": "TV",
+                "episodes": 220,
+                "year": "2002",
+            }
+        ],
+    )
+
+    monkeypatch.setattr(
+        anime_provider,
+        "get_anime_episode",
+        lambda anime_id, number: {
+            "number": 1,
+            "title": "Enter: The Land of Waves!",
+        },
+    )
+
+    assert anime_provider.get_anime_metadata("Naruto", 1) == {
+        "title": "Naruto",
+        "year": "2002",
+        "episode": 1,
+        "episode_title": "Enter: The Land of Waves!",
+    }
 
 
 def test_omdb_metadata(monkeypatch: Any) -> None:
