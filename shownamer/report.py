@@ -5,9 +5,10 @@ import re
 import textwrap
 from typing import Any
 
-from . import api, utils
+from . import api
 from .metadata import resolve_movie_metadata
 from .model import RenameArgs
+from .parsing.adapters import parse_media
 
 
 def get_rating(media_info: dict[str, Any], source: str) -> str:
@@ -91,26 +92,20 @@ def list_detected_media(
             continue
 
         raw_stem = os.path.splitext(filename)[0]
-        info = utils.parse_filename(
-            raw_stem,
-            is_movie,
-        )
+        parsed = parse_media(raw_stem, "movie" if is_movie else "show")
 
-        if not info:
+        if parsed is None:
             continue
 
-        name = str(info["name"])
+        name = parsed.name
 
         if is_movie:
             if name not in media:
                 assert args is not None
 
-                year_raw = info.get("year")
-                year = str(year_raw) if year_raw is not None else None
-
                 media_info = resolve_movie_metadata(
                     name,
-                    year,
+                    parsed.year,
                     raw_stem,
                     args,
                 )
@@ -167,8 +162,8 @@ def list_detected_media(
                     "seasons": {},
                 }
 
-            season = info["season"]
-            episode = info["episode"]
+            season = parsed.season
+            episode = parsed.episode
 
             if season not in media[name]["seasons"]:
                 media[name]["seasons"][season] = set()
