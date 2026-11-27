@@ -578,3 +578,194 @@ def test_movie_and_anime_are_mutually_exclusive(capsys: Any) -> None:
 
     assert exc.value.code == 2
     assert "--movie and --anime cannot be used together" in capsys.readouterr().err
+
+
+# Characterization of the current --verbose skip and lookup failure messages.
+# The wording is intentionally pinned as-is; it is reviewed in a later commit.
+
+
+def test_verbose_show_unparseable(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    (tmp_path / "random_name.mkv").touch()
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--dry-run",
+        "--verbose",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == (
+        "Processing: random_name.mkv\n"
+        "[skip] Could not parse file information from 'random_name.mkv'\n"
+    )
+
+
+def test_verbose_show_not_found(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    (tmp_path / "Doctor.Who.S01E01.1080p.mkv").touch()
+
+    monkeypatch.setattr(
+        core.api,
+        "search_media",
+        lambda name, media_type: None,
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--dry-run",
+        "--verbose",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == (
+        "Processing: Doctor.Who.S01E01.1080p.mkv\n"
+        "  → [API Error] Could not find show 'Doctor Who'\n"
+        "[skip] No new name generated for 'Doctor.Who.S01E01.1080p.mkv'\n"
+    )
+
+
+def test_verbose_episode_not_found(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    (tmp_path / "Doctor.Who.S01E01.1080p.mkv").touch()
+
+    monkeypatch.setattr(
+        core.api,
+        "search_media",
+        lambda name, media_type: {"id": 82, "name": "Doctor Who"},
+    )
+
+    monkeypatch.setattr(
+        core.api,
+        "get_episode_by_number",
+        lambda show_id, season, episode: None,
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--dry-run",
+        "--verbose",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == (
+        "Processing: Doctor.Who.S01E01.1080p.mkv\n"
+        "  → [API Error] Could not find episode S01E01 for 'Doctor Who'\n"
+        "[skip] No new name generated for 'Doctor.Who.S01E01.1080p.mkv'\n"
+    )
+
+
+def test_verbose_movie_not_found(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    (tmp_path / "Inception.2010.1080p.mkv").touch()
+
+    monkeypatch.setattr(
+        renamer,
+        "resolve_movie_metadata",
+        lambda name, year, raw, args: None,
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--movie",
+        "--dry-run",
+        "--verbose",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == (
+        "Processing: Inception.2010.1080p.mkv\n"
+        "  → [API Error] Could not find movie 'Inception'\n"
+        "[skip] No new name generated for 'Inception.2010.1080p.mkv'\n"
+    )
+
+
+def test_verbose_anime_episode_not_detected(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    (tmp_path / "[Grp] Dr. Stone [1080p].mkv").touch()
+
+    # INFO: guard against a network call if the parser unexpectedly finds an episode.
+    monkeypatch.setattr(
+        renamer,
+        "get_anime_metadata",
+        lambda title, episode: None,
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--anime",
+        "--dry-run",
+        "--verbose",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == (
+        "Processing: [Grp] Dr. Stone [1080p].mkv\n"
+        "[skip] Could not detect anime episode from '[Grp] Dr. Stone [1080p].mkv'\n"
+    )
+
+
+def test_verbose_anime_metadata_not_found(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    (tmp_path / "[Grp] Dr. Stone - 05 [1080p].mkv").touch()
+
+    monkeypatch.setattr(
+        renamer,
+        "get_anime_metadata",
+        lambda title, episode: None,
+    )
+
+    output = run_cli(
+        monkeypatch,
+        capsys,
+        "--dir",
+        str(tmp_path),
+        "--anime",
+        "--dry-run",
+        "--verbose",
+        "--ext",
+        "mkv",
+    )
+
+    assert output == (
+        "Processing: [Grp] Dr. Stone - 05 [1080p].mkv\n"
+        "[skip] Could not resolve anime metadata for '[Grp] Dr. Stone - 05 [1080p].mkv'\n"
+    )
