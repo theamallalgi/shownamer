@@ -2,7 +2,7 @@
 
 ## Shownamer - The Ultimate Media Renamer
 
-Shownamer is a powerful yet lightweight command-line utility written in Python that automatically renames your TV show, anime and movie files. It fetches accurate episode titles, release years, and other metadata from online sources like TVmaze, TMDB, OMDb, and anime metadata sources. transforming your messy filenames into a clean, consistent, and organized format.
+A powerful yet lightweight command-line utility written in Python that automatically renames your TV show, anime and movie files. It fetches accurate episode titles, release years, and other metadata from online sources like TVmaze, TMDB, OMDb, and anime metadata sources. transforming your messy filenames into a clean, consistent, and organized format.
 
 > [!IMPORTANT]
 > Major refactor in [progress](https://github.com/theamallalgi/shownamer/milestone/1).
@@ -21,6 +21,7 @@ The philosophy behind Shownamer is simplicity. It's designed to work "out of the
 Installing Shownamer is as simple as running a single command. All you need is Python 3.11 or higher.
 
 #### Using **PIP**
+
 ```bash
 pip install shownamer
 ```
@@ -28,10 +29,13 @@ pip install shownamer
 That's it! You're ready to start renaming your files.
 
 ##### Using **PIPX**
+
 ```bash
 pipx install shownamer
 ```
+
 ##### Using **UV**
+
 ```bash
 uv tool install shownamer
 ```
@@ -228,8 +232,8 @@ You can use the `--format` argument to define your own filename structure.
 
 **Available Placeholders:**
 
-*   **For TV Shows:** `{name}`, `{season}`, `{episode}`, `{title}`, `{year}`
-*   **For Movies:** `{name}`, `{year}`, `{director}`, `{genre}`
+- **For TV Shows:** `{name}`, `{season}`, `{episode}`, `{title}`, `{year}`
+- **For Movies:** `{name}`, `{year}`, `{director}`, `{genre}`
 
 **Formatting Examples:**
 
@@ -275,10 +279,10 @@ shownamer --title --dry-run
 
 The title string embedded into the metadata follows this format:
 
-| Mode   | Embedded Title Format                  | Example                        |
-| :----- | :------------------------------------- | :----------------------------- |
-| Show   | `S{season:02}xE{episode:02} - {title}` | `S02xE05 - The Dinner Party`   |
-| Movie  | `{name} ({year})`                      | `The Green Knight (2021)`      |
+| Mode  | Embedded Title Format                  | Example                      |
+| :---- | :------------------------------------- | :--------------------------- |
+| Show  | `S{season:02}xE{episode:02} - {title}` | `S02xE05 - The Dinner Party` |
+| Movie | `{name} ({year})`                      | `The Green Knight (2021)`    |
 
 When `--format` is used, the formatted filename string is embedded as-is instead of the defaults above.
 
