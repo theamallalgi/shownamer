@@ -32,3 +32,14 @@ class RenameArgs(Protocol):
     char: str
     api_key: str | None
     tmdb_api_key: str | None
+
+
+def resolve_mode(args: RenameArgs) -> MediaMode:
+    # INFO: --movie and --anime are mutually exclusive (rejected in __main__.py).
+    if args.anime:
+        return "anime"
+
+    if args.movie:
+        return "movie"
+
+    return "show"

@@ -14,7 +14,7 @@ def _buildTitleStr(
     if args.format:
         return resolvedName
 
-    if args.movie:
+    if parsed.mode == "movie":
         name, _, year = resolvedName.rpartition(" (")
 
         return titleEmbed.buildMovieTitle(

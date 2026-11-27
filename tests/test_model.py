@@ -1,8 +1,10 @@
 from dataclasses import FrozenInstanceError
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
-from shownamer.model import ParsedMedia
+from shownamer.model import ParsedMedia, resolve_mode
 
 
 @pytest.mark.parametrize(
@@ -40,3 +42,17 @@ def test_parsed_media_is_immutable():
 
     with pytest.raises(FrozenInstanceError):
         media.name = "Something Else"
+
+
+@pytest.mark.parametrize(
+    ("movie", "anime", "expected"),
+    [
+        (False, False, "show"),
+        (True, False, "movie"),
+        (False, True, "anime"),
+    ],
+)
+def test_resolve_mode(movie, anime, expected):
+    args: Any = SimpleNamespace(movie=movie, anime=anime)
+
+    assert resolve_mode(args) == expected

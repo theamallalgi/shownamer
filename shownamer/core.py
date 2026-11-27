@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import api, titleEmbed, utils
 from .executor import execute_rename
-from .model import MediaMode, RenameArgs
+from .model import RenameArgs, resolve_mode
 from .parsing.adapters import parse_media
 from .renamer import (
     _buildTitleStr,
@@ -27,13 +27,16 @@ from .scan import scan_directory
 
 
 def process_directory(args: RenameArgs) -> None:
+    mode = resolve_mode(args)
+
     if args.name:
-        list_detected_media(args.dir, args.ext, args.movie, args)
+        # INFO: --name ignores --anime and lists with the show parser (see #10).
+        list_detected_media(args.dir, args.ext, mode == "movie", args)
         return
 
     filenames = scan_directory(args.dir, args.ext)
 
-    if not args.anime:
+    if mode != "anime":
         for filename in filenames:
             process_file(filename, args)
         return
@@ -64,7 +67,7 @@ def process_file(
     file_path = os.path.join(args.dir, filename)
     raw_stem = os.path.splitext(filename)[0]
 
-    mode: MediaMode = "anime" if args.anime else "movie" if args.movie else "show"
+    mode = resolve_mode(args)
     parsed = parse_media(raw_stem, mode)
 
     if parsed is None:
