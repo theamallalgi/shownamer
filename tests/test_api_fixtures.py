@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
+import pytest
+import requests
 
 from shownamer import api
 from shownamer.providers import tvmaze
@@ -93,7 +99,14 @@ def test_tmdb_no_search_results(monkeypatch: Any) -> None:
     assert calls == 1
 
 
-def test_tvmaze_search(monkeypatch: Any) -> None:
+@pytest.fixture
+def tvmaze_state(monkeypatch: Any) -> None:
+    # INFO: the TVMaze caches live at module level, so each test starts empty.
+    monkeypatch.setattr(tvmaze, "_search_cache", {})
+    monkeypatch.setattr(tvmaze, "_episode_cache", {})
+
+
+def test_tvmaze_search(monkeypatch: Any, tvmaze_state: None) -> None:
     search_data = load_fixture("tvmaze_search.json")
     calls: list[tuple[str, dict[str, Any]]] = []
 
@@ -115,13 +128,69 @@ def test_tvmaze_search(monkeypatch: Any) -> None:
     assert calls[0][1]["timeout"] == (5, 10)
 
 
-def test_tvmaze_episode_lookup(monkeypatch: Any) -> None:
-    episode_data = load_fixture("tvmaze_episode.json")
+def test_tvmaze_search_is_cached(monkeypatch: Any, tvmaze_state: None) -> None:
+    responses: dict[str, Any] = {
+        "Doctor Who": load_fixture("tvmaze_search.json"),
+        "Unknown Show": [],
+    }
+    queries: list[str] = []
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        query = kwargs["params"]["q"]
+        queries.append(query)
+        return MockResponse(responses[query])
+
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
+
+    first = api.search_media("Doctor Who")
+
+    assert first is not None
+    assert api.search_media("Doctor Who") is first
+    assert api.search_media("  doctor who ") is first
+    assert queries == ["Doctor Who"]
+
+    # INFO: "no results" is a real answer, so it is cached as well.
+    assert api.search_media("Unknown Show") is None
+    assert api.search_media("Unknown Show") is None
+    assert queries == ["Doctor Who", "Unknown Show"]
+
+
+def test_tvmaze_search_error_is_not_cached(
+    monkeypatch: Any,
+    tvmaze_state: None,
+    capsys: Any,
+) -> None:
+    search_data = load_fixture("tvmaze_search.json")
+    calls = 0
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        nonlocal calls
+        calls += 1
+
+        if calls == 1:
+            raise requests.exceptions.ConnectionError("offline")
+
+        return MockResponse(search_data)
+
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
+
+    assert api.search_media("Doctor Who") is None
+    assert "[!] Error searching for Doctor Who: offline" in capsys.readouterr().out
+
+    result = api.search_media("Doctor Who")
+
+    assert result is not None
+    assert result["id"] == 82
+    assert calls == 2
+
+
+def test_tvmaze_episode_lookup(monkeypatch: Any, tvmaze_state: None) -> None:
+    episodes_data = load_fixture("tvmaze_episodes.json")
     calls: list[tuple[str, dict[str, Any]]] = []
 
     def mock_get(url: str, **kwargs: Any) -> MockResponse:
         calls.append((url, kwargs))
-        return MockResponse(episode_data)
+        return MockResponse(episodes_data)
 
     monkeypatch.setattr(tvmaze._session, "get", mock_get)
 
@@ -133,12 +202,114 @@ def test_tvmaze_episode_lookup(monkeypatch: Any) -> None:
     assert result["number"] == 1
 
     assert len(calls) == 1
-    assert calls[0][0] == f"{api.BASE_URL}/shows/82/episodebynumber"
-    assert calls[0][1]["params"] == {
-        "season": 1,
-        "number": 1,
-    }
+    assert calls[0][0] == f"{api.BASE_URL}/shows/82/episodes"
     assert calls[0][1]["timeout"] == (5, 10)
+
+
+def test_tvmaze_episode_lookups_are_local(
+    monkeypatch: Any,
+    tvmaze_state: None,
+) -> None:
+    episodes_data = load_fixture("tvmaze_episodes.json")
+    calls: list[str] = []
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        calls.append(url)
+        return MockResponse(episodes_data)
+
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
+
+    second = api.get_episode_by_number("82", 1, 2)
+    next_season = api.get_episode_by_number("82", 2, 1)
+    missing = api.get_episode_by_number("82", 9, 9)
+    # INFO: renamer.py passes the show id as an int; it must share the cache.
+    by_int_id = api.get_episode_by_number(82, 1, 1)  # type: ignore[arg-type]
+
+    assert second is not None
+    assert second["name"] == "The End of the World"
+    assert next_season is not None
+    assert next_season["name"] == "New Earth"
+    assert missing is None
+    assert by_int_id is not None
+    assert by_int_id["name"] == "Rose"
+
+    assert calls == [f"{api.BASE_URL}/shows/82/episodes"]
+
+
+def test_tvmaze_episode_list_error_is_not_cached(
+    monkeypatch: Any,
+    tvmaze_state: None,
+    capsys: Any,
+) -> None:
+    episodes_data = load_fixture("tvmaze_episodes.json")
+    calls = 0
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        nonlocal calls
+        calls += 1
+
+        if calls == 1:
+            raise requests.exceptions.ConnectionError("offline")
+
+        return MockResponse(episodes_data)
+
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
+
+    assert api.get_episode_by_number("82", 1, 1) is None
+    assert (
+        "[!] Error getting episode list for show 82: offline" in capsys.readouterr().out
+    )
+
+    result = api.get_episode_by_number("82", 1, 1)
+
+    assert result is not None
+    assert result["name"] == "Rose"
+    assert calls == 2
+
+
+def test_tvmaze_concurrent_lookups_share_requests(
+    monkeypatch: Any,
+    tvmaze_state: None,
+) -> None:
+    search_data = load_fixture("tvmaze_search.json")
+    episodes_data = load_fixture("tvmaze_episodes.json")
+    counts = {"search": 0, "episodes": 0}
+    count_lock = threading.Lock()
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        # INFO: keeps the first request in flight while the other workers arrive.
+        time.sleep(0.05)
+
+        kind = "search" if "/search/" in url else "episodes"
+
+        with count_lock:
+            counts[kind] += 1
+
+        return MockResponse(search_data if kind == "search" else episodes_data)
+
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
+
+    workers = 8
+    barrier = threading.Barrier(workers)
+
+    def lookup(_: int) -> tuple[Any, Any]:
+        barrier.wait(timeout=5)
+
+        return (
+            api.search_media("Doctor Who"),
+            api.get_episode_by_number("82", 1, 1),
+        )
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(lookup, range(workers)))
+
+    assert counts == {"search": 1, "episodes": 1}
+
+    for show, episode in results:
+        assert show is not None
+        assert show["id"] == 82
+        assert episode is not None
+        assert episode["name"] == "Rose"
 
 
 def test_tvmaze_list_requests_use_timeout(monkeypatch: Any) -> None:

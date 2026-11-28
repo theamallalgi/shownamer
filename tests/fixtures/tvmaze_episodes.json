@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "name": "Rose",
+    "season": 1,
+    "number": 1,
+    "type": "regular"
+  },
+  {
+    "id": 2,
+    "name": "The End of the World",
+    "season": 1,
+    "number": 2,
+    "type": "regular"
+  },
+  {
+    "id": 3,
+    "name": "New Earth",
+    "season": 2,
+    "number": 1,
+    "type": "regular"
+  }
+]
