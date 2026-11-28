@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import threading
 import time
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 import pytest
 import requests
+from requests.adapters import HTTPAdapter
 
 from shownamer import api
 from shownamer.providers import tvmaze
@@ -329,6 +332,118 @@ def test_tvmaze_list_requests_use_timeout(monkeypatch: Any) -> None:
         f"{api.BASE_URL}/shows/82/cast",
     ]
     assert all(kwargs["timeout"] == (5, 10) for _, kwargs in calls)
+
+
+@pytest.fixture
+def tvmaze_server(
+    monkeypatch: Any,
+    tvmaze_state: None,
+) -> Iterator[Callable[[list[int], Any], list[str]]]:
+    # INFO: a real loopback server, because mocking Session.get would skip the
+    # adapter that does the retrying. The copy of the policy has no backoff,
+    # and trust_env=False keeps proxy settings away from 127.0.0.1.
+    adapter = HTTPAdapter(max_retries=tvmaze.RETRY.new(backoff_factor=0))
+    monkeypatch.setitem(tvmaze._session.adapters, "http://", adapter)
+    monkeypatch.setattr(tvmaze._session, "trust_env", False)
+
+    servers: list[ThreadingHTTPServer] = []
+
+    def start(statuses: list[int], body: Any) -> list[str]:
+        hits: list[str] = []
+        payload = json.dumps(body).encode()
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                # INFO: the last status repeats once the list runs out.
+                status = statuses[min(len(hits), len(statuses) - 1)]
+                hits.append(self.path)
+
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(
+            target=server.serve_forever,
+            kwargs={"poll_interval": 0.01},
+            daemon=True,
+        ).start()
+        servers.append(server)
+
+        monkeypatch.setattr(
+            tvmaze,
+            "BASE_URL",
+            f"http://127.0.0.1:{server.server_port}",
+        )
+
+        return hits
+
+    yield start
+
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def test_tvmaze_retry_policy() -> None:
+    retry = tvmaze.RETRY
+
+    assert retry.total == 3
+    assert retry.connect == 0
+    assert retry.read == 0
+    assert retry.backoff_factor == 2
+    assert retry.retry_after_max == 10
+    assert retry.respect_retry_after_header is True
+    assert retry.raise_on_status is False
+    assert set(retry.status_forcelist) == {429}
+
+    for url in ("http://api.tvmaze.com/x", "https://api.tvmaze.com/x"):
+        assert tvmaze._session.get_adapter(url).max_retries is retry
+
+
+def test_tvmaze_retries_429_then_succeeds(
+    tvmaze_server: Callable[[list[int], Any], list[str]],
+) -> None:
+    hits = tvmaze_server([429, 429, 200], load_fixture("tvmaze_search.json"))
+
+    result = api.search_media("Doctor Who")
+
+    assert result is not None
+    assert result["id"] == 82
+    assert len(hits) == 3
+
+
+def test_tvmaze_gives_up_after_three_retries(
+    tvmaze_server: Callable[[list[int], Any], list[str]],
+    capsys: Any,
+) -> None:
+    hits = tvmaze_server([429], [])
+
+    assert api.search_media("Doctor Who") is None
+
+    assert len(hits) == 4
+    assert "[!] Error searching for Doctor Who: 429 Client Error" in (
+        capsys.readouterr().out
+    )
+
+
+@pytest.mark.parametrize("status", [404, 500])
+def test_tvmaze_does_not_retry_other_errors(
+    tvmaze_server: Callable[[list[int], Any], list[str]],
+    capsys: Any,
+    status: int,
+) -> None:
+    hits = tvmaze_server([status], [])
+
+    assert api.search_media("Doctor Who") is None
+
+    assert len(hits) == 1
+    assert f"{status} " in capsys.readouterr().out
 
 
 def test_kitsu_search_anime(monkeypatch: Any) -> None:

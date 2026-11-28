@@ -4,14 +4,33 @@ import threading
 from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 BASE_URL = "http://api.tvmaze.com"
 
 # INFO: (connect, read) seconds, same as Kitsu.
 TIMEOUT = (5, 10)
 
+# INFO: retry only HTTP 429, up to 3 times, sleeping 0, 4 and 8 seconds (or
+# the Retry-After header, capped at 10 s, the length of TVMaze's rate-limit
+# window). Connection errors and timeouts are not retried. When retries run
+# out, the last 429 response is returned so raise_for_status reports it.
+RETRY = Retry(
+    total=3,
+    connect=0,
+    read=0,
+    status=3,
+    status_forcelist=(429,),
+    backoff_factor=2,
+    retry_after_max=10,
+    raise_on_status=False,
+)
+
 # INFO: one session per process reuses connections across requests.
 _session = requests.Session()
+_session.mount("http://", HTTPAdapter(max_retries=RETRY))
+_session.mount("https://", HTTPAdapter(max_retries=RETRY))
 
 # INFO: results are cached for the whole run. A lock per key makes concurrent
 # callers wait for the first request instead of repeating it. Failed requests
