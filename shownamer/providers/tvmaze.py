@@ -6,6 +6,12 @@ import requests
 
 BASE_URL = "http://api.tvmaze.com"
 
+# INFO: (connect, read) seconds, same as Kitsu.
+TIMEOUT = (5, 10)
+
+# INFO: one session per process reuses connections across requests.
+_session = requests.Session()
+
 
 def search_media(
     name: str,
@@ -14,9 +20,10 @@ def search_media(
     endpoint = f"search/{media_type}"
 
     try:
-        response = requests.get(
+        response = _session.get(
             f"{BASE_URL}/{endpoint}",
             params={"q": name},
+            timeout=TIMEOUT,
         )
 
         response.raise_for_status()
@@ -38,12 +45,13 @@ def get_episode_by_number(
     episode: int,
 ) -> dict[str, Any] | None:
     try:
-        response = requests.get(
+        response = _session.get(
             f"{BASE_URL}/shows/{show_id}/episodebynumber",
             params={
                 "season": season,
                 "number": episode,
             },
+            timeout=TIMEOUT,
         )
 
         response.raise_for_status()
@@ -60,7 +68,10 @@ def get_show_episodes(
     show_id: str,
 ) -> list[dict[str, Any]]:
     try:
-        response = requests.get(f"{BASE_URL}/shows/{show_id}/episodes")
+        response = _session.get(
+            f"{BASE_URL}/shows/{show_id}/episodes",
+            timeout=TIMEOUT,
+        )
 
         response.raise_for_status()
 
@@ -76,7 +87,10 @@ def get_show_cast(
     show_id: str,
 ) -> list[dict[str, Any]]:
     try:
-        response = requests.get(f"{BASE_URL}/shows/{show_id}/cast")
+        response = _session.get(
+            f"{BASE_URL}/shows/{show_id}/cast",
+            timeout=TIMEOUT,
+        )
 
         response.raise_for_status()
 

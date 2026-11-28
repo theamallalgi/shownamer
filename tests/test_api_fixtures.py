@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from shownamer import api
+from shownamer.providers import tvmaze
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -100,7 +101,7 @@ def test_tvmaze_search(monkeypatch: Any) -> None:
         calls.append((url, kwargs))
         return MockResponse(search_data)
 
-    monkeypatch.setattr(api.requests, "get", mock_get)
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
 
     result = api.search_media("Doctor Who")
 
@@ -111,6 +112,7 @@ def test_tvmaze_search(monkeypatch: Any) -> None:
     assert len(calls) == 1
     assert calls[0][0] == f"{api.BASE_URL}/search/shows"
     assert calls[0][1]["params"] == {"q": "Doctor Who"}
+    assert calls[0][1]["timeout"] == (5, 10)
 
 
 def test_tvmaze_episode_lookup(monkeypatch: Any) -> None:
@@ -121,7 +123,7 @@ def test_tvmaze_episode_lookup(monkeypatch: Any) -> None:
         calls.append((url, kwargs))
         return MockResponse(episode_data)
 
-    monkeypatch.setattr(api.requests, "get", mock_get)
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
 
     result = api.get_episode_by_number("82", 1, 1)
 
@@ -136,6 +138,26 @@ def test_tvmaze_episode_lookup(monkeypatch: Any) -> None:
         "season": 1,
         "number": 1,
     }
+    assert calls[0][1]["timeout"] == (5, 10)
+
+
+def test_tvmaze_list_requests_use_timeout(monkeypatch: Any) -> None:
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        calls.append((url, kwargs))
+        return MockResponse([])
+
+    monkeypatch.setattr(tvmaze._session, "get", mock_get)
+
+    assert api.get_show_episodes("82") == []
+    assert api.get_show_cast("82") == []
+
+    assert [url for url, _ in calls] == [
+        f"{api.BASE_URL}/shows/82/episodes",
+        f"{api.BASE_URL}/shows/82/cast",
+    ]
+    assert all(kwargs["timeout"] == (5, 10) for _, kwargs in calls)
 
 
 def test_kitsu_search_anime(monkeypatch: Any) -> None:
