@@ -4,14 +4,31 @@ from pathlib import Path
 from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 TMDB_KEY_FILE = Path.home() / ".shownamer_tmdb_key"
 TMDB_URL = "https://api.themoviedb.org/3"
 
+# INFO: retry only HTTP 429, up to 3 times, sleeping 0, 1 and 2 seconds (or the
+# Retry-After header, capped at 10 s). TMDb's limit window is per second, so
+# the waits stay short. Connection errors and timeouts are not retried. When
+# retries run out, the last 429 is returned and _http_failed reports it.
+RETRY = Retry(
+    total=3,
+    connect=0,
+    read=0,
+    status=3,
+    status_forcelist=(429,),
+    backoff_factor=0.5,
+    retry_after_max=10,
+    raise_on_status=False,
+)
+
 # INFO: one session per process keeps connections open, so the TCP and TLS
-# handshake happens once per worker instead of once per request. No retry
-# adapter here: TMDb has no 429 handling yet.
+# handshake happens once per worker instead of once per request.
 _session = requests.Session()
+_session.mount("https://", HTTPAdapter(max_retries=RETRY))
 
 _tmdb_key_cache: dict[str, bool | str | None] = {
     "checked": False,

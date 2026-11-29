@@ -145,6 +145,129 @@ def test_tmdb_details_http_error_is_reported(
     assert capsys.readouterr().out == "[!] TMDb request failed: HTTP 429\n"
 
 
+@pytest.fixture
+def tmdb_server(
+    monkeypatch: Any,
+) -> Iterator[Callable[[list[int]], list[str]]]:
+    # INFO: a real loopback server, because mocking Session.get would skip the
+    # adapter that does the retrying. The copy of the policy has no backoff,
+    # and NO_PROXY keeps proxy settings away from 127.0.0.1.
+    adapter = HTTPAdapter(max_retries=tmdb.RETRY.new(backoff_factor=0))
+    monkeypatch.setitem(tmdb._session.adapters, "http://", adapter)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+
+    search_data = load_fixture("tmdb_search.json")
+    movie_data = load_fixture("tmdb_movie.json")
+    servers: list[ThreadingHTTPServer] = []
+
+    def start(statuses: list[int]) -> list[str]:
+        hits: list[str] = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                # INFO: the last status repeats once the list runs out.
+                status = statuses[min(len(hits), len(statuses) - 1)]
+                hits.append(self.path)
+
+                if status >= 400:
+                    body: Any = {"status_code": 25, "status_message": "x"}
+                elif self.path.startswith("/search/movie"):
+                    body = search_data
+                else:
+                    body = movie_data
+
+                payload = json.dumps(body).encode()
+
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(
+            target=server.serve_forever,
+            kwargs={"poll_interval": 0.01},
+            daemon=True,
+        ).start()
+        servers.append(server)
+
+        monkeypatch.setattr(
+            tmdb,
+            "TMDB_URL",
+            f"http://127.0.0.1:{server.server_port}",
+        )
+
+        return hits
+
+    yield start
+
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def test_tmdb_retry_policy() -> None:
+    retry = tmdb.RETRY
+
+    assert retry.total == 3
+    assert retry.connect == 0
+    assert retry.read == 0
+    assert retry.backoff_factor == 0.5
+    assert retry.retry_after_max == 10
+    assert retry.respect_retry_after_header is True
+    assert retry.raise_on_status is False
+    assert set(retry.status_forcelist) == {429}
+
+    adapter = tmdb._session.get_adapter("https://api.themoviedb.org/3/x")
+
+    assert adapter.max_retries is retry
+
+
+def test_tmdb_retries_429_then_succeeds(
+    tmdb_server: Callable[[list[int]], list[str]],
+) -> None:
+    hits = tmdb_server([429, 200])
+
+    result = api.fetch_tmdb_metadata("Inception", api_key="test-key")
+
+    assert result is not None
+    assert result["Title"] == "Inception"
+
+    # INFO: the search (429, then 200) and the details request.
+    assert len(hits) == 3
+
+
+def test_tmdb_gives_up_after_three_retries(
+    tmdb_server: Callable[[list[int]], list[str]],
+    capsys: Any,
+) -> None:
+    hits = tmdb_server([429])
+
+    assert api.fetch_tmdb_metadata("Inception", api_key="test-key") is None
+
+    assert len(hits) == 4
+    assert capsys.readouterr().out == "[!] TMDb request failed: HTTP 429\n"
+
+
+@pytest.mark.parametrize("status", [401, 404, 500])
+def test_tmdb_does_not_retry_other_errors(
+    tmdb_server: Callable[[list[int]], list[str]],
+    capsys: Any,
+    status: int,
+) -> None:
+    hits = tmdb_server([status])
+
+    assert api.fetch_tmdb_metadata("Inception", api_key="test-key") is None
+
+    assert len(hits) == 1
+    assert capsys.readouterr().out == f"[!] TMDb request failed: HTTP {status}\n"
+
+
 def test_tmdb_reuses_connections(monkeypatch: Any) -> None:
     # INFO: a loopback keep-alive server counts TCP connections. Mocking
     # Session.get would skip the connection pool this test is about.
