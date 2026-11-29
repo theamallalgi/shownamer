@@ -44,13 +44,8 @@ def process_directory(args: RenameArgs) -> None:
     if mode == "movie" and filenames:
         resolve_movie_keys(args)
 
-    # INFO: movie mode stays sequential until threading it is decided (#20).
-    # Anything that needs one file at a time belongs in this condition.
-    if mode == "movie":
-        for filename in filenames:
-            process_file(filename, args)
-        return
-
+    # INFO: all modes run on the worker pool. Anything that needs one file at a
+    # time (for example a per-file prompt) must take a sequential path here.
     with ThreadPoolExecutor(max_workers=4) as executor:
         list(
             executor.map(
