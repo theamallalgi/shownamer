@@ -28,6 +28,11 @@ def _embedViaffmpeg(filePath: Path, titleStr: str) -> bool:
                 "error",
                 "-i",
                 str(filePath),
+                # INFO: without -map 0 ffmpeg keeps one video, one audio and
+                # one subtitle stream and drops attachments. A stream that
+                # cannot be copied makes ffmpeg fail, which keeps the original.
+                "-map",
+                "0",
                 "-metadata",
                 f"title={titleStr}",
                 "-codec",
