@@ -1,6 +1,7 @@
 # titleembed.py - does embed have two e's or is it the d's? bah!  # noqa: N999
 # XXX: to tweak - perf
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -40,8 +41,11 @@ def _embedViaffmpeg(filePath: Path, titleStr: str) -> bool:
                 "copy",
                 str(tmpPath),
             ],
-            capture_output=True,
-            text=True,
+            # INFO: the output is never read. DEVNULL avoids pipes and
+            # decoding, so output that is not UTF-8 (for example a file name in
+            # an error message) cannot raise UnicodeDecodeError.
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             check=False,
         )
         if result.returncode == 0:
@@ -49,12 +53,14 @@ def _embedViaffmpeg(filePath: Path, titleStr: str) -> bool:
             # new file replaces it, so a failure here cannot lose it.
             os.replace(tmpPath, filePath)
             return True
-    except OSError:
-        # INFO: ffmpeg is missing or cannot run, or the swap failed. The
-        # original is untouched and the caller sees a failed embed.
+    except (OSError, ValueError):
+        # INFO: ffmpeg is missing or cannot run, the swap failed, or the title
+        # cannot be passed as an argument (an embedded null byte raises
+        # ValueError). The original is untouched and the caller sees a failed
+        # embed.
         pass
     finally:
-        if tmpPath.exists():
+        with contextlib.suppress(OSError):
             tmpPath.unlink(missing_ok=True)
     return False
 
@@ -93,11 +99,11 @@ def _embedViaMkvpropedit(filePath: Path, titleStr: str) -> bool:
                 "--set",
                 f"title={titleStr}",
             ],
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             check=False,
         )
-    except OSError:
+    except (OSError, ValueError):
         return False
 
     return result.returncode == 0
