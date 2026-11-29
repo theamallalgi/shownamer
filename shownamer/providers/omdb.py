@@ -5,6 +5,8 @@ from typing import Any
 
 import requests
 
+from .keyfile import read_key, write_key
+
 OMDB_KEY_FILE = Path.home() / ".shownamer_omdb_key"
 OMDB_URL = "https://www.omdbapi.com/"
 
@@ -19,11 +21,13 @@ _omdb_key_cache: dict[str, bool | str | None] = {
 
 
 def get_omdb_key() -> str | None:
-    if OMDB_KEY_FILE.exists():
-        return OMDB_KEY_FILE.read_text().strip()
+    stored_key = read_key(OMDB_KEY_FILE)
+
+    if stored_key is not None:
+        return stored_key
 
     if _omdb_key_cache["checked"]:
-        return _omdb_key_cache["key"]  # type: ignore[return-value]
+        return _omdb_key_cache["key"]
 
     print("OMDb is used as a fallback movie source when TMDb has no key or no match.")
     print("Get a free OMDb API key from https://www.omdbapi.com/apikey.aspx")
@@ -34,18 +38,14 @@ def get_omdb_key() -> str | None:
     if not key or key.lower() == "n":
         return None
 
-    OMDB_KEY_FILE.write_text(key)
+    write_key(OMDB_KEY_FILE, key)
     _omdb_key_cache["key"] = key
 
     return key
 
 
 def get_stored_omdb_key() -> str | None:
-    if OMDB_KEY_FILE.exists():
-        key = OMDB_KEY_FILE.read_text().strip()
-        return key or None
-
-    return None
+    return read_key(OMDB_KEY_FILE) or None
 
 
 def _report_failure(error: Exception) -> None:

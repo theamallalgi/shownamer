@@ -7,6 +7,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
+from .keyfile import read_key, write_key
+
 TMDB_KEY_FILE = Path.home() / ".shownamer_tmdb_key"
 TMDB_URL = "https://api.themoviedb.org/3"
 
@@ -37,8 +39,10 @@ _tmdb_key_cache: dict[str, bool | str | None] = {
 
 
 def get_tmdb_key() -> str | None:
-    if TMDB_KEY_FILE.exists():
-        return TMDB_KEY_FILE.read_text().strip()
+    stored_key = read_key(TMDB_KEY_FILE)
+
+    if stored_key is not None:
+        return stored_key
 
     if _tmdb_key_cache["checked"]:
         return _tmdb_key_cache["key"]  # type: ignore[return-value]
@@ -54,18 +58,14 @@ def get_tmdb_key() -> str | None:
     if not key or key.lower() == "n":
         return None
 
-    TMDB_KEY_FILE.write_text(key)
+    write_key(TMDB_KEY_FILE, key)
     _tmdb_key_cache["key"] = key
 
     return key
 
 
 def get_stored_tmdb_key() -> str | None:
-    if TMDB_KEY_FILE.exists():
-        key = TMDB_KEY_FILE.read_text().strip()
-        return key or None
-
-    return None
+    return read_key(TMDB_KEY_FILE) or None
 
 
 def _tmdb_names(items: list[dict[str, Any]]) -> str:
