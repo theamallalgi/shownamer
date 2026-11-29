@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 import requests
@@ -13,42 +14,58 @@ _session = requests.Session()
 _anime_search_cache: dict[str, list[dict[str, Any]]] = {}
 _anime_episode_cache: dict[tuple[str, int], dict[str, Any] | None] = {}
 
+# INFO: a lock per query makes concurrent callers wait for the first search
+# instead of repeating it. Failed requests are never cached, so the next call
+# retries.
+_search_locks: dict[str, threading.Lock] = {}
+_search_locks_guard = threading.Lock()
+
+
+def _search_lock_for(query: str) -> threading.Lock:
+    with _search_locks_guard:
+        return _search_locks.setdefault(query, threading.Lock())
+
 
 def search_anime(query: str) -> list[dict[str, Any]]:
     if query in _anime_search_cache:
         return _anime_search_cache[query]
 
-    response = _session.get(
-        f"{KITSU_URL}/anime",
-        params={
-            "filter[text]": query,
-            "page[limit]": 5,
-        },
-        timeout=(5, 10),
-    )
+    with _search_lock_for(query):
+        # INFO: a caller that waited on the lock finds the result here.
+        if query in _anime_search_cache:
+            return _anime_search_cache[query]
 
-    response.raise_for_status()
-
-    results: list[dict[str, Any]] = []
-
-    for item in response.json()["data"]:
-        attributes = item["attributes"]
-        start_date = attributes.get("startDate")
-
-        results.append(
-            {
-                "id": item["id"],
-                "title": attributes["canonicalTitle"],
-                "titles": attributes["titles"],
-                "type": attributes["subtype"],
-                "episodes": attributes["episodeCount"],
-                "year": start_date[:4] if start_date else None,
-            }
+        response = _session.get(
+            f"{KITSU_URL}/anime",
+            params={
+                "filter[text]": query,
+                "page[limit]": 5,
+            },
+            timeout=(5, 10),
         )
 
-    _anime_search_cache[query] = results
+        response.raise_for_status()
 
-    return results
+        results: list[dict[str, Any]] = []
+
+        for item in response.json()["data"]:
+            attributes = item["attributes"]
+            start_date = attributes.get("startDate")
+
+            results.append(
+                {
+                    "id": item["id"],
+                    "title": attributes["canonicalTitle"],
+                    "titles": attributes["titles"],
+                    "type": attributes["subtype"],
+                    "episodes": attributes["episodeCount"],
+                    "year": start_date[:4] if start_date else None,
+                }
+            )
+
+        _anime_search_cache[query] = results
+
+        return results
 
 
 def get_anime_episode(

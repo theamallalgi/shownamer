@@ -209,6 +209,43 @@ def test_kitsu_reuses_connections(monkeypatch: Any) -> None:
     assert len(opened) <= 4
 
 
+def test_kitsu_concurrent_searches_share_one_request(monkeypatch: Any) -> None:
+    search_data = load_fixture("kitsu_search.json")
+    count = 0
+    count_lock = threading.Lock()
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        nonlocal count
+
+        # INFO: keeps the first request in flight while the other workers arrive.
+        time.sleep(0.05)
+
+        with count_lock:
+            count += 1
+
+        return MockResponse(search_data)
+
+    # INFO: patch the cache in kitsu itself; the api facade attribute is a
+    # different name and would not reset it.
+    monkeypatch.setattr(kitsu, "_anime_search_cache", {})
+    monkeypatch.setattr(kitsu._session, "get", mock_get)
+
+    workers = 8
+    barrier = threading.Barrier(workers)
+
+    def lookup(_: int) -> list[dict[str, Any]]:
+        barrier.wait(timeout=5)
+
+        return api.search_anime("Naruto (stampede)")
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(lookup, range(workers)))
+
+    assert count == 1
+    assert all(result == results[0] for result in results)
+    assert results[0][0]["title"] == "Naruto"
+
+
 def test_omdb_reuses_connections(monkeypatch: Any) -> None:
     # INFO: a loopback keep-alive server counts TCP connections. Mocking
     # Session.get would skip the connection pool this test is about.
