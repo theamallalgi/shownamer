@@ -16,7 +16,7 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from shownamer import api
-from shownamer.providers import kitsu, tmdb, tvmaze
+from shownamer.providers import kitsu, omdb, tmdb, tvmaze
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -197,6 +197,59 @@ def test_kitsu_reuses_connections(monkeypatch: Any) -> None:
                 pool.map(
                     lambda n: api.get_anime_episode("1", n),
                     range(1, 13),
+                )
+            )
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert results == [None] * 12
+
+    # INFO: at most one connection per worker; one per request would be 12.
+    assert len(opened) <= 4
+
+
+def test_omdb_reuses_connections(monkeypatch: Any) -> None:
+    # INFO: a loopback keep-alive server counts TCP connections. Mocking
+    # Session.get would skip the connection pool this test is about.
+    opened: list[int] = []
+    payload = json.dumps({"Response": "False"}).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def setup(self) -> None:
+            opened.append(1)
+            super().setup()
+
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(
+        target=server.serve_forever,
+        kwargs={"poll_interval": 0.01},
+        daemon=True,
+    ).start()
+
+    # INFO: keep proxy settings away from 127.0.0.1 without touching the session.
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setattr(omdb, "OMDB_URL", f"http://127.0.0.1:{server.server_port}/")
+
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(
+                pool.map(
+                    lambda n: api.fetch_omdb_metadata(f"Movie {n}", api_key="k"),
+                    range(12),
                 )
             )
     finally:
@@ -672,7 +725,7 @@ def test_omdb_metadata(monkeypatch: Any) -> None:
         calls.append((url, kwargs))
         return MockResponse(movie_data)
 
-    monkeypatch.setattr(api.requests, "get", mock_get)
+    monkeypatch.setattr(omdb._session, "get", mock_get)
 
     result = api.fetch_omdb_metadata(
         "Inception",
@@ -703,7 +756,7 @@ def test_omdb_metadata_by_imdb_id(monkeypatch: Any) -> None:
         calls.append((url, kwargs))
         return MockResponse(movie_data)
 
-    monkeypatch.setattr(api.requests, "get", mock_get)
+    monkeypatch.setattr(omdb._session, "get", mock_get)
 
     result = api.fetch_omdb_metadata_by_imdb_id(
         "tt1375666",
@@ -732,7 +785,7 @@ def test_omdb_metadata_not_found(monkeypatch: Any) -> None:
             }
         )
 
-    monkeypatch.setattr(api.requests, "get", mock_get)
+    monkeypatch.setattr(omdb._session, "get", mock_get)
 
     result = api.fetch_omdb_metadata(
         "Unknown Movie",

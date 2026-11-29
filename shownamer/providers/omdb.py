@@ -8,6 +8,11 @@ import requests
 OMDB_KEY_FILE = Path.home() / ".shownamer_omdb_key"
 OMDB_URL = "http://www.omdbapi.com/"
 
+# INFO: one session per process keeps connections open, so the TCP handshake
+# happens once per worker instead of once per request. The URL stays http://;
+# HTTPS belongs to P4 #18.
+_session = requests.Session()
+
 _omdb_key_cache: dict[str, bool | str | None] = {
     "checked": False,
     "key": None,
@@ -59,7 +64,7 @@ def fetch_omdb_metadata(
         params["y"] = year
 
     try:
-        response = requests.get(
+        response = _session.get(
             OMDB_URL,
             params=params,
             timeout=8,
@@ -87,7 +92,7 @@ def fetch_omdb_metadata_by_imdb_id(
     }
 
     try:
-        response = requests.get(
+        response = _session.get(
             OMDB_URL,
             params=params,
             timeout=8,
