@@ -5,14 +5,16 @@ from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
 from . import api, titleEmbed, utils
-from .executor import execute_rename
+from .executor import execute_plan
 from .metadata import resolve_movie_keys
-from .model import RenameArgs, resolve_mode
+from .model import ParsedMedia, RenameArgs, resolve_mode
 from .parsing.adapters import parse_media
+from .planner import plan_renames
 from .renamer import (
     _buildTitleStr,
     rename_anime,
@@ -25,6 +27,13 @@ from .report import (
     list_detected_media,
 )
 from .scan import scan_directory
+
+
+@dataclass(frozen=True, slots=True)
+class Resolved:
+    filename: str
+    parsed: ParsedMedia
+    new_name: str | None
 
 
 def process_directory(args: RenameArgs) -> None:
@@ -44,32 +53,40 @@ def process_directory(args: RenameArgs) -> None:
     if mode == "movie" and filenames:
         resolve_movie_keys(args)
 
-    # INFO: all modes run on the worker pool. Anything that needs one file at a
-    # time (for example a per-file prompt) must take a sequential path here.
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        list(
-            executor.map(
-                partial(process_file, args=args),
-                filenames,
-            )
-        )
+    # INFO: three phases on one 4-worker pool. Workers resolve names (the
+    # network-heavy part). The main thread then plans every rename, so a
+    # contested target goes to the first filename in sorted order whatever the
+    # worker timing, and renames in that order. Title embedding (ffmpeg) runs
+    # on the pool last. Anything that needs one file at a time (for example a
+    # per-file prompt) must take a sequential path here.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        resolved = [
+            item
+            for item in pool.map(partial(resolve_file, args=args), filenames)
+            if item is not None
+        ]
+        resolved.sort(key=lambda item: item.filename)
+
+        results = rename_files(resolved, args)
+
+        if args.title:
+            embed_titles(pool, resolved, results, args)
 
 
-def process_file(
+def resolve_file(
     filename: str,
     args: RenameArgs,
-) -> None:
+) -> Resolved | None:
     if args.format:
         try:
             utils.validate_format(args.format)
         except ValueError as e:
             print(f"[!] Error: {e}")
-            return
+            return None
 
     if args.verbose:
         print(f"Processing: {filename}")
 
-    file_path = os.path.join(args.dir, filename)
     raw_stem = os.path.splitext(filename)[0]
 
     mode = resolve_mode(args)
@@ -79,7 +96,7 @@ def process_file(
         if args.verbose:
             print(f"[skip] Cannot parse filename: '{filename}'")
 
-        return
+        return None
 
     if mode == "anime":
         new_name = rename_anime(parsed, filename, args)
@@ -88,45 +105,71 @@ def process_file(
     else:
         new_name = rename_show(parsed, args)
 
-    new_filepath = file_path
-    rename_succeeded = False
-
-    if new_name:
-        new_filepath, rename_succeeded = execute_rename(
-            filename,
-            new_name,
-            args,
-        )
-
     # INFO: anime embeds a title only for resolved names. Show and movie keep
-    # their existing fallback to the original filename stem.
-    if args.title and (new_name or mode != "anime"):
-        resolved_name = new_name if new_name else os.path.splitext(filename)[0]
+    # their existing fallback to the original filename stem, so no skip
+    # message is printed for them when --title is set.
+    if args.verbose and not new_name and not (args.title and mode != "anime"):
+        print(f"[skip] No new name generated: '{filename}'")
+
+    return Resolved(filename, parsed, new_name or None)
+
+
+def rename_files(
+    resolved: list[Resolved],
+    args: RenameArgs,
+) -> dict[str, tuple[str, bool]]:
+    renames = [
+        (item.filename, item.new_name + os.path.splitext(item.filename)[1])
+        for item in resolved
+        if item.new_name
+    ]
+
+    plan = plan_renames(
+        renames,
+        lambda name: os.path.exists(os.path.join(args.dir, name)),
+    )
+
+    # INFO: the plan is sorted by source name, so this runs in that order.
+    return {planned.source: execute_plan(planned, args) for planned in plan}
+
+
+def embed_titles(
+    pool: ThreadPoolExecutor,
+    resolved: list[Resolved],
+    results: dict[str, tuple[str, bool]],
+    args: RenameArgs,
+) -> None:
+    mode = resolve_mode(args)
+    jobs: list[tuple[Path, str]] = []
+
+    for item in resolved:
+        if not item.new_name and mode == "anime":
+            continue
+
+        resolved_name = item.new_name or os.path.splitext(item.filename)[0]
 
         title_str = _buildTitleStr(
             resolved_name,
             args,
-            parsed,
+            item.parsed,
         )
 
         if args.dry_run:
             print(f"  → [title] Would embed: {title_str}")
+            continue
 
+        path, renamed = results.get(item.filename, ("", False))
+        target = Path(path) if renamed else Path(args.dir, item.filename)
+
+        jobs.append((target, title_str))
+
+    outcomes = pool.map(lambda job: titleEmbed.embedTitle(*job), jobs)
+
+    for (_, title_str), success in zip(jobs, outcomes, strict=True):
+        if not args.verbose:
+            continue
+
+        if success:
+            print(f"  → [title] Embedded: {title_str}")
         else:
-            target_path = Path(new_filepath) if rename_succeeded else Path(file_path)
-
-            success = titleEmbed.embedTitle(
-                target_path,
-                title_str,
-            )
-
-            if args.verbose:
-                if success:
-                    print(f"  → [title] Embedded: {title_str}")
-                else:
-                    print(
-                        "  → [title] Failed to embed metadata (ffmpeg/mutagen required)"
-                    )
-
-    elif args.verbose and not new_name:
-        print(f"[skip] No new name generated: '{filename}'")
+            print("  → [title] Failed to embed metadata (ffmpeg/mutagen required)")

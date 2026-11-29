@@ -25,7 +25,7 @@ def _buildTitleStr(
         )
 
     if parsed.mode == "anime":
-        # INFO: only reached for resolved names (see process_file), so the
+        # INFO: only reached for resolved names (see embed_titles), so the
         # episode is set. The default anime name is "<title> - <NN>. <episode title>".
         assert parsed.episode is not None
 

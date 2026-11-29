@@ -2,48 +2,47 @@ from __future__ import annotations
 
 import os
 import shutil
-import threading
 
 from .model import RenameArgs
-
-# INFO: makes the exists() check and the move one step. Without it, workers
-# racing for the same target can both pass the check, and shutil.move then
-# replaces the first file on POSIX.
-_rename_lock = threading.Lock()
+from .planner import Planned
 
 
-def execute_rename(
-    filename: str,
-    new_name: str,
+def execute_plan(
+    planned: Planned,
     args: RenameArgs,
 ) -> tuple[str, bool]:
-    file_path = os.path.join(args.dir, filename)
+    """Report and apply one planned rename. Returns (path, renamed)."""
+    source_path = os.path.join(args.dir, planned.source)
+    target_path = os.path.join(args.dir, planned.target)
 
-    if not new_name:
-        return file_path, False
+    if planned.outcome == "unchanged":
+        print(f"[skip] '{planned.source}' already matches the target name.")
 
-    file_ext = os.path.splitext(filename)[1]
-    new_filename = new_name + file_ext
-    new_filepath = os.path.join(args.dir, new_filename)
+    elif planned.outcome == "exists":
+        print(f"[skip] '{planned.target}' already exists.")
 
-    if filename == new_filename:
-        print(f"[skip] '{filename}' already matches the target name.")
+    elif planned.outcome == "collision":
+        print(
+            f"[skip] '{planned.source}' would also become "
+            f"'{planned.target}'; '{planned.winner}' keeps it."
+        )
 
-    elif not args.dry_run:
-        with _rename_lock:
-            if os.path.exists(new_filepath):
-                print(f"[skip] '{new_filename}' already exists.")
+    elif args.dry_run:
+        print(f"[rename] '{planned.source}' → '{planned.target}'")
 
-            else:
-                try:
-                    print(f"[rename] '{filename}' → '{new_filename}'")
-                    shutil.move(file_path, new_filepath)
-                    return new_filepath, True
-
-                except OSError as e:
-                    print(f"  → [!] Error renaming file: {e}")
+    # INFO: renames run on one thread, in sorted order. This last check only
+    # guards against a file that appeared after planning, because
+    # shutil.move replaces existing files on POSIX.
+    elif os.path.exists(target_path):
+        print(f"[skip] '{planned.target}' already exists.")
 
     else:
-        print(f"[rename] '{filename}' → '{new_filename}'")
+        try:
+            print(f"[rename] '{planned.source}' → '{planned.target}'")
+            shutil.move(source_path, target_path)
+            return target_path, True
 
-    return new_filepath, False
+        except OSError as e:
+            print(f"  → [!] Error renaming file: {e}")
+
+    return target_path, False

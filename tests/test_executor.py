@@ -1,56 +1,95 @@
-"""Filesystem execution tests."""
+"""Applying planned renames on disk."""
 
 from __future__ import annotations
 
-import shutil
-import threading
-import time
-from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from shownamer import executor
+from shownamer.planner import Planned
 
 
-def test_concurrent_renames_never_overwrite(
-    monkeypatch: Any,
-    tmp_path: Any,
+def make_args(tmp_path: Path, dry_run: bool = False) -> Any:
+    return SimpleNamespace(dir=str(tmp_path), dry_run=dry_run)
+
+
+def test_rename_moves_the_file(tmp_path: Path, capsys: Any) -> None:
+    (tmp_path / "a.mkv").write_text("a")
+
+    result = executor.execute_plan(
+        Planned("a.mkv", "b.mkv", "rename"),
+        make_args(tmp_path),
+    )
+
+    assert result == (str(tmp_path / "b.mkv"), True)
+    assert (tmp_path / "b.mkv").read_text() == "a"
+    assert not (tmp_path / "a.mkv").exists()
+    assert capsys.readouterr().out == "[rename] 'a.mkv' → 'b.mkv'\n"
+
+
+def test_dry_run_reports_without_moving(tmp_path: Path, capsys: Any) -> None:
+    (tmp_path / "a.mkv").write_text("a")
+
+    result = executor.execute_plan(
+        Planned("a.mkv", "b.mkv", "rename"),
+        make_args(tmp_path, dry_run=True),
+    )
+
+    assert result == (str(tmp_path / "b.mkv"), False)
+    assert (tmp_path / "a.mkv").exists()
+    assert not (tmp_path / "b.mkv").exists()
+    assert capsys.readouterr().out == "[rename] 'a.mkv' → 'b.mkv'\n"
+
+
+@pytest.mark.parametrize(
+    ("planned", "message"),
+    [
+        (
+            Planned("a.mkv", "a.mkv", "unchanged"),
+            "[skip] 'a.mkv' already matches the target name.\n",
+        ),
+        (
+            Planned("a.mkv", "b.mkv", "exists"),
+            "[skip] 'b.mkv' already exists.\n",
+        ),
+        (
+            Planned("a.mkv", "t.mkv", "collision", "w.mkv"),
+            "[skip] 'a.mkv' would also become 't.mkv'; 'w.mkv' keeps it.\n",
+        ),
+    ],
+    ids=["unchanged", "exists", "collision"],
+)
+def test_skipped_outcomes_leave_files_alone(
+    tmp_path: Path,
+    capsys: Any,
+    planned: Planned,
+    message: str,
+) -> None:
+    (tmp_path / "a.mkv").write_text("a")
+
+    _, renamed = executor.execute_plan(planned, make_args(tmp_path))
+
+    assert renamed is False
+    assert (tmp_path / "a.mkv").read_text() == "a"
+    assert capsys.readouterr().out == message
+
+
+def test_target_created_after_planning_is_not_overwritten(
+    tmp_path: Path,
     capsys: Any,
 ) -> None:
-    first = tmp_path / "Show.S01E01.1080p.mkv"
-    second = tmp_path / "Show.S01E01.720p.mkv"
-    first.write_text("first")
-    second.write_text("second")
+    (tmp_path / "a.mkv").write_text("a")
+    (tmp_path / "b.mkv").write_text("other program")
 
-    real_move = shutil.move
+    _, renamed = executor.execute_plan(
+        Planned("a.mkv", "b.mkv", "rename"),
+        make_args(tmp_path),
+    )
 
-    def slow_move(src: str, dst: str) -> Any:
-        # INFO: widens the gap between the exists() check and the move, so an
-        # unguarded check-then-move lets both workers through.
-        time.sleep(0.05)
-        return real_move(src, dst)
-
-    monkeypatch.setattr(executor.shutil, "move", slow_move)
-
-    args = SimpleNamespace(dir=str(tmp_path), dry_run=False)
-    barrier = threading.Barrier(2)
-
-    def rename(filename: str) -> tuple[str, bool]:
-        barrier.wait(timeout=5)
-        return executor.execute_rename(filename, "Show S01E01 - Pilot", args)
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(rename, [first.name, second.name]))
-
-    target = tmp_path / "Show S01E01 - Pilot.mkv"
-    remaining = [path for path in (first, second) if path.exists()]
-
-    # INFO: one file wins the target, the other stays untouched.
-    assert sorted(renamed for _, renamed in results) == [False, True]
-    assert len(remaining) == 1
-    assert {target.read_text(), remaining[0].read_text()} == {"first", "second"}
-
-    output = capsys.readouterr().out
-
-    assert output.count("[rename]") == 1
-    assert "already exists" in output
+    assert renamed is False
+    assert (tmp_path / "a.mkv").read_text() == "a"
+    assert (tmp_path / "b.mkv").read_text() == "other program"
+    assert capsys.readouterr().out == "[skip] 'b.mkv' already exists.\n"
