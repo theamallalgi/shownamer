@@ -5,6 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from shownamer import __main__ as cli
 from shownamer import api
 from shownamer.report import list_detected_media
 from shownamer.scan import scan_directory
@@ -56,3 +59,26 @@ def test_name_listing_skips_directories(
 
     assert "Show Name: Doctor Who" in out
     assert "Breaking Bad" not in out
+
+
+@pytest.mark.parametrize("extra", [[], ["--name"]])
+@pytest.mark.parametrize("kind", ["missing", "file"])
+def test_bad_dir_reports_error_and_exits(
+    tmp_path: Path,
+    capsys: Any,
+    kind: str,
+    extra: list[str],
+) -> None:
+    target = tmp_path / "target"
+
+    if kind == "file":
+        target.touch()
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["--dir", str(target), *extra])
+
+    captured = capsys.readouterr()
+
+    assert exit_info.value.code == 1
+    assert captured.err == f"[!] Not a directory: {target}\n"
+    assert captured.out == ""

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from typing import Any, Iterable, Sequence, cast
 
 from . import __version__
@@ -148,6 +149,9 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     if args.movie and args.anime:
         parser.error("--movie and --anime cannot be used together")
+
+    if not os.path.isdir(args.dir):
+        parser.exit(1, f"[!] Not a directory: {args.dir}\n")
 
     process_directory(cast(RenameArgs, args))
 
