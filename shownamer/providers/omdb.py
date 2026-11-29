@@ -48,6 +48,12 @@ def get_stored_omdb_key() -> str | None:
     return None
 
 
+def _report_failure(error: Exception) -> None:
+    # INFO: print the exception class only. The message of a connection error
+    # holds the request URL, and the OMDb key is in the query string.
+    print(f"[!] OMDb lookup failed: {type(error).__name__}")
+
+
 def fetch_omdb_metadata(
     title: str,
     year: str | None = None,
@@ -76,7 +82,7 @@ def fetch_omdb_metadata(
             return data
 
     except (requests.exceptions.RequestException, ValueError) as e:
-        print(f"[!] OMDb lookup failed: {e}")
+        _report_failure(e)
 
     return None
 
@@ -103,6 +109,6 @@ def fetch_omdb_metadata_by_imdb_id(
             return data
 
     except (requests.exceptions.RequestException, ValueError) as e:
-        print(f"[!] OMDb lookup failed: {e}")
+        _report_failure(e)
 
     return None

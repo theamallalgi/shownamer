@@ -1005,3 +1005,34 @@ def test_omdb_metadata_not_found(monkeypatch: Any) -> None:
 )
 def test_provider_urls_use_https(url: str) -> None:
     assert url.startswith("https://")
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: api.fetch_omdb_metadata("Inception", api_key="SECRET-KEY"),
+        lambda: api.fetch_omdb_metadata_by_imdb_id(
+            "tt1375666",
+            api_key="SECRET-KEY",
+        ),
+    ],
+    ids=["by-title", "by-imdb-id"],
+)
+def test_omdb_failure_message_omits_url_and_key(
+    monkeypatch: Any,
+    capsys: Any,
+    call: Callable[[], Any],
+) -> None:
+    def failing_get(url: str, **kwargs: Any) -> Any:
+        raise requests.exceptions.ConnectionError(
+            f"Max retries exceeded with url: /?apikey=SECRET-KEY ({url})"
+        )
+
+    monkeypatch.setattr(omdb._session, "get", failing_get)
+
+    assert call() is None
+
+    out = capsys.readouterr().out
+
+    assert "SECRET-KEY" not in out
+    assert out == "[!] OMDb lookup failed: ConnectionError\n"
