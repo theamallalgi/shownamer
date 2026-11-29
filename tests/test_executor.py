@@ -93,3 +93,28 @@ def test_target_created_after_planning_is_not_overwritten(
     assert (tmp_path / "a.mkv").read_text() == "a"
     assert (tmp_path / "b.mkv").read_text() == "other program"
     assert capsys.readouterr().out == "[skip] 'b.mkv' already exists.\n"
+
+
+def test_failed_move_reports_the_error_and_keeps_the_file(
+    monkeypatch: Any,
+    tmp_path: Path,
+    capsys: Any,
+) -> None:
+    (tmp_path / "a.mkv").write_text("a")
+
+    def failing_move(source: str, destination: str) -> None:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(executor.shutil, "move", failing_move)
+
+    result = executor.execute_plan(
+        Planned("a.mkv", "b.mkv", "rename"),
+        make_args(tmp_path),
+    )
+
+    assert result == (str(tmp_path / "b.mkv"), False)
+    assert (tmp_path / "a.mkv").read_text() == "a"
+    assert not (tmp_path / "b.mkv").exists()
+    assert capsys.readouterr().out == (
+        "[rename] 'a.mkv' → 'b.mkv'\n  → [!] Error renaming file: denied\n"
+    )
