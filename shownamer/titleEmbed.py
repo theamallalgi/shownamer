@@ -1,6 +1,7 @@
 # titleembed.py - does embed have two e's or is it the d's? bah!
 # XXX: to tweak - perf
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -38,10 +39,13 @@ def _embedViaffmpeg(filePath: Path, titleStr: str) -> bool:
             check=False,
         )
         if result.returncode == 0:
-            filePath.unlink()
-            tmpPath.rename(filePath)
+            # INFO: one atomic step. The original stays in place until the
+            # new file replaces it, so a failure here cannot lose it.
+            os.replace(tmpPath, filePath)
             return True
-    except FileNotFoundError:
+    except OSError:
+        # INFO: ffmpeg is missing or cannot run, or the swap failed. The
+        # original is untouched and the caller sees a failed embed.
         pass
     finally:
         if tmpPath.exists():
