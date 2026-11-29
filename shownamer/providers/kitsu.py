@@ -6,6 +6,10 @@ import requests
 
 KITSU_URL = "https://kitsu.io/api/edge"
 
+# INFO: one session per process keeps connections open, so the TCP and TLS
+# handshake happens once per worker instead of once per request.
+_session = requests.Session()
+
 _anime_search_cache: dict[str, list[dict[str, Any]]] = {}
 _anime_episode_cache: dict[tuple[str, int], dict[str, Any] | None] = {}
 
@@ -14,7 +18,7 @@ def search_anime(query: str) -> list[dict[str, Any]]:
     if query in _anime_search_cache:
         return _anime_search_cache[query]
 
-    response = requests.get(
+    response = _session.get(
         f"{KITSU_URL}/anime",
         params={
             "filter[text]": query,
@@ -57,7 +61,7 @@ def get_anime_episode(
         return _anime_episode_cache[cache_key]
 
     try:
-        response = requests.get(
+        response = _session.get(
             f"{KITSU_URL}/anime/{anime_id}/episodes",
             params={
                 "filter[number]": episode_number,
