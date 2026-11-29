@@ -6,11 +6,10 @@ from typing import Any
 import requests
 
 OMDB_KEY_FILE = Path.home() / ".shownamer_omdb_key"
-OMDB_URL = "http://www.omdbapi.com/"
+OMDB_URL = "https://www.omdbapi.com/"
 
-# INFO: one session per process keeps connections open, so the TCP handshake
-# happens once per worker instead of once per request. The URL stays http://;
-# HTTPS belongs to P4 #18.
+# INFO: one session per process keeps connections open, so the TLS handshake
+# happens once per worker instead of once per request.
 _session = requests.Session()
 
 _omdb_key_cache: dict[str, bool | str | None] = {
@@ -27,7 +26,7 @@ def get_omdb_key() -> str | None:
         return _omdb_key_cache["key"]  # type: ignore[return-value]
 
     print("OMDb is used as a fallback movie source when TMDb has no key or no match.")
-    print("Get a free OMDb API key from http://www.omdbapi.com/apikey.aspx")
+    print("Get a free OMDb API key from https://www.omdbapi.com/apikey.aspx")
     key = input("Add OMDb key (n or empty to skip): ").strip()
 
     _omdb_key_cache["checked"] = True

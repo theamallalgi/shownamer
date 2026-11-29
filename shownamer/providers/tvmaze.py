@@ -7,7 +7,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
-BASE_URL = "http://api.tvmaze.com"
+BASE_URL = "https://api.tvmaze.com"
 
 # INFO: (connect, read) seconds, same as Kitsu.
 TIMEOUT = (5, 10)

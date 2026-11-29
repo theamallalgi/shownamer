@@ -996,3 +996,12 @@ def test_omdb_metadata_not_found(monkeypatch: Any) -> None:
     )
 
     assert result is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [api.BASE_URL, api.KITSU_URL, api.OMDB_URL, api.TMDB_URL],
+    ids=["tvmaze", "kitsu", "omdb", "tmdb"],
+)
+def test_provider_urls_use_https(url: str) -> None:
+    assert url.startswith("https://")
