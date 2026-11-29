@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -81,4 +82,31 @@ def test_bad_dir_reports_error_and_exits(
 
     assert exit_info.value.code == 1
     assert captured.err == f"[!] Not a directory: {target}\n"
+    assert captured.out == ""
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or os.geteuid() == 0,
+    reason="needs POSIX permissions and a non-root user",
+)
+@pytest.mark.parametrize("extra", [[], ["--name"]])
+def test_unreadable_dir_reports_error_and_exits(
+    tmp_path: Path,
+    capsys: Any,
+    extra: list[str],
+) -> None:
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o000)
+
+    try:
+        with pytest.raises(SystemExit) as exit_info:
+            cli.main(["--dir", str(locked), *extra])
+    finally:
+        locked.chmod(0o700)
+
+    captured = capsys.readouterr()
+
+    assert exit_info.value.code == 1
+    assert captured.err == f"[!] Cannot read directory: {locked}\n"
     assert captured.out == ""

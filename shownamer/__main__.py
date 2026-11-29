@@ -153,6 +153,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not os.path.isdir(args.dir):
         parser.exit(1, f"[!] Not a directory: {args.dir}\n")
 
+    # INFO: listing needs the read bit and stat-ing entries needs the execute
+    # bit. The write bit is not checked: --dry-run and --name never write, and
+    # a failed rename is reported per file.
+    if not os.access(args.dir, os.R_OK | os.X_OK):
+        parser.exit(1, f"[!] Cannot read directory: {args.dir}\n")
+
     process_directory(cast(RenameArgs, args))
 
 
