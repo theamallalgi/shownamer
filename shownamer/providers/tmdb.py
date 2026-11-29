@@ -8,6 +8,11 @@ import requests
 TMDB_KEY_FILE = Path.home() / ".shownamer_tmdb_key"
 TMDB_URL = "https://api.themoviedb.org/3"
 
+# INFO: one session per process keeps connections open, so the TCP and TLS
+# handshake happens once per worker instead of once per request. No retry
+# adapter here: TMDb has no 429 handling yet.
+_session = requests.Session()
+
 _tmdb_key_cache: dict[str, bool | str | None] = {
     "checked": False,
     "key": None,
@@ -99,7 +104,7 @@ def fetch_tmdb_metadata(
         search_params["year"] = year
 
     try:
-        response = requests.get(
+        response = _session.get(
             f"{TMDB_URL}/search/movie",
             params=search_params,
             timeout=8,
@@ -112,7 +117,7 @@ def fetch_tmdb_metadata(
 
         movie_id = results[0]["id"]
 
-        details_response = requests.get(
+        details_response = _session.get(
             f"{TMDB_URL}/movie/{movie_id}",
             params={
                 "api_key": api_key,
@@ -125,6 +130,9 @@ def fetch_tmdb_metadata(
 
         if not details.get("id"):
             return None
+
+    except (requests.exceptions.RequestException, ValueError, KeyError):
+        return None
 
     except (requests.exceptions.RequestException, ValueError, KeyError):
         return None
