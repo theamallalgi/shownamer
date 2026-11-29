@@ -27,8 +27,9 @@ def load_fixture(name: str) -> Any:
 
 
 class MockResponse:
-    def __init__(self, data: Any) -> None:
+    def __init__(self, data: Any, status_code: int = 200) -> None:
         self.data = data
+        self.status_code = status_code
 
     def json(self) -> Any:
         return self.data
@@ -100,6 +101,48 @@ def test_tmdb_no_search_results(monkeypatch: Any) -> None:
 
     assert result is None
     assert calls == 1
+
+
+@pytest.mark.parametrize("status", [401, 404, 429, 500])
+def test_tmdb_search_http_error_is_a_failure_not_no_match(
+    monkeypatch: Any,
+    capsys: Any,
+    status: int,
+) -> None:
+    calls = 0
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        nonlocal calls
+        calls += 1
+        return MockResponse({"status_code": 25, "status_message": "x"}, status)
+
+    monkeypatch.setattr(tmdb._session, "get", mock_get)
+
+    assert api.fetch_tmdb_metadata("Inception", api_key="test-key") is None
+
+    assert calls == 1
+
+    # INFO: the exact line also proves the api_key is not printed.
+    assert capsys.readouterr().out == f"[!] TMDb request failed: HTTP {status}\n"
+
+
+def test_tmdb_details_http_error_is_reported(
+    monkeypatch: Any,
+    capsys: Any,
+) -> None:
+    search_data = load_fixture("tmdb_search.json")
+
+    def mock_get(url: str, **kwargs: Any) -> MockResponse:
+        if url.endswith("/search/movie"):
+            return MockResponse(search_data)
+
+        return MockResponse({"status_code": 25}, 429)
+
+    monkeypatch.setattr(tmdb._session, "get", mock_get)
+
+    assert api.fetch_tmdb_metadata("Inception", api_key="test-key") is None
+
+    assert capsys.readouterr().out == "[!] TMDb request failed: HTTP 429\n"
 
 
 def test_tmdb_reuses_connections(monkeypatch: Any) -> None:

@@ -89,6 +89,17 @@ def _format_currency(amount: int | None) -> str | None:
     return f"${amount:,}"
 
 
+def _http_failed(response: requests.Response) -> bool:
+    # INFO: an error status used to parse as an empty result and read as "no
+    # match". The message leaves out the URL, which carries the api_key.
+    if response.status_code < 400:
+        return False
+
+    print(f"[!] TMDb request failed: HTTP {response.status_code}")
+
+    return True
+
+
 def fetch_tmdb_metadata(
     title: str,
     year: str | None = None,
@@ -110,6 +121,9 @@ def fetch_tmdb_metadata(
             timeout=8,
         )
 
+        if _http_failed(response):
+            return None
+
         results: list[dict[str, Any]] = response.json().get("results") or []
 
         if not results:
@@ -126,13 +140,13 @@ def fetch_tmdb_metadata(
             timeout=8,
         )
 
+        if _http_failed(details_response):
+            return None
+
         details = details_response.json()
 
         if not details.get("id"):
             return None
-
-    except (requests.exceptions.RequestException, ValueError, KeyError):
-        return None
 
     except (requests.exceptions.RequestException, ValueError, KeyError):
         return None
