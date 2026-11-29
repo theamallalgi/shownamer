@@ -6,10 +6,12 @@ import os
 
 
 def scan_directory(directory: str, extensions: list[str]) -> list[str]:
-    allowed_extensions = [extension.lower() for extension in extensions]
+    allowed_extensions = {extension.lower() for extension in extensions}
 
-    return [
-        filename
-        for filename in os.listdir(directory)
-        if os.path.splitext(filename)[1][1:].lower() in allowed_extensions
-    ]
+    with os.scandir(directory) as entries:
+        return [
+            entry.name
+            for entry in entries
+            if os.path.splitext(entry.name)[1][1:].lower() in allowed_extensions
+            and entry.is_file()
+        ]

@@ -9,6 +9,7 @@ from . import api
 from .metadata import resolve_movie_metadata
 from .model import RenameArgs
 from .parsing.adapters import parse_media
+from .scan import scan_directory
 
 
 def get_rating(media_info: dict[str, Any], source: str) -> str:
@@ -85,12 +86,7 @@ def list_detected_media(
 
     media: dict[str, dict[str, Any]] = {}
 
-    for filename in os.listdir(directory):
-        file_ext = os.path.splitext(filename)[1][1:]
-
-        if file_ext.lower() not in [e.lower() for e in extensions]:
-            continue
-
+    for filename in scan_directory(directory, extensions):
         raw_stem = os.path.splitext(filename)[0]
         parsed = parse_media(raw_stem, "movie" if is_movie else "show")
 
