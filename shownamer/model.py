@@ -19,7 +19,8 @@ class ParsedMedia:
 
 class RenameArgs(Protocol):
     # INFO: shape of `argparse.Namespace` for this module.
-    # INFO: used protocol instead of class because it works with `argparse.Namespace` with 0 cost @ runtime.
+    # INFO: used protocol instead of class because it works with
+    # INFO: `argparse.Namespace` with 0 cost @ runtime.
     dir: str
     ext: list[str]
     movie: bool

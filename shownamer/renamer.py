@@ -41,7 +41,8 @@ def build_title_str(
         )
 
     # INFO: show parsing always sets season and episode.
-    assert parsed.season is not None and parsed.episode is not None
+    assert parsed.season is not None
+    assert parsed.episode is not None
 
     title = resolvedName.split(" - ", 1)[-1] if " - " in resolvedName else resolvedName
 
@@ -58,7 +59,8 @@ def rename_show(
     args: RenameArgs,
 ) -> str | None:
     # INFO: show parsing always sets season and episode.
-    assert parsed.season is not None and parsed.episode is not None
+    assert parsed.season is not None
+    assert parsed.episode is not None
 
     media_info = api.search_media(
         parsed.name,

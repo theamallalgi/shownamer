@@ -50,7 +50,8 @@ def extractTitleFallback(raw: str) -> tuple[str | None, str | None]:
     before_year = raw.split(year)[0]
 
     # strip leading domain/site junk: e.g. "[www.site.com] - " or "www.site.com - "
-    before_year = re.sub(r"^.*?(?:[-–]\s*|\]\s*|\)\s*)", "", before_year)
+    # INFO: \u2013 is the en dash; `re` reads the escape, so matching is unchanged.
+    before_year = re.sub(r"^.*?(?:[-\u2013]\s*|\]\s*|\)\s*)", "", before_year)
     before_year = re.sub(r"[._\-\(\)]+", " ", before_year)
     before_year = re.sub(r"\s+", " ", before_year).strip()
 

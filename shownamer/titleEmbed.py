@@ -1,5 +1,4 @@
-# titleembed.py - does embed have two e's or is it the d's? bah!  # noqa: N999
-# XXX: to tweak - perf
+# titleembed.py - does embed have two e's or is it the d's? bah!
 
 import contextlib
 import os

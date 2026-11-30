@@ -36,13 +36,15 @@ def testShowParseNoMatch() -> None:
 @bug("C11: no boundary after episode digits")
 def testShowEpisodeThreeDigits() -> None:
     info = utils.parse_filename("Show.Name.S01E105.720p")
-    assert info is not None and info["episode"] == 105
+    assert info is not None
+    assert info["episode"] == 105
 
 
 @bug("C15: dot replaced with space leaves a double space")
 def testShowNameDoubleSpace() -> None:
     info = utils.parse_filename("Dr. Stone S01E01")
-    assert info is not None and info["name"] == "Dr Stone"
+    assert info is not None
+    assert info["name"] == "Dr Stone"
 
 
 @bug("C19: resolution parsed as season x episode")
@@ -130,7 +132,7 @@ def testCleanShowName() -> None:
 
 def testValidateFormat() -> None:
     utils.validate_format("{name} S{season:02}E{episode:02} - {title}")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Invalid format specifier"):
         utils.validate_format("{name:>10}")
 
 

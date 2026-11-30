@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import argparse
 import os
-from typing import Any, Iterable, Sequence, cast
+from collections.abc import Iterable, Sequence
+from typing import Any, cast
 
 from . import __version__
 from .core import process_directory
@@ -26,7 +27,8 @@ class _Fmt(argparse.RawTextHelpFormatter):
     ) -> str:
         return (
             f"shownamer {__version__}\n"
-            "Rename TV show and movie files using metadata from TVmaze, TMDb, and OMDb.\n"
+            "Rename TV show and movie files using metadata from TVmaze, TMDb, "
+            "and OMDb.\n"
             "\n"
             "Usage:\n"
             "  shownamer [options]\n"
@@ -132,7 +134,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help=(
             "Embed media title into file metadata after renaming.\n"
-            "  Show: S02xE12 - Title  |  Movie: Name (Year)  |  Anime: S01xE05 - Title\n"
+            "  Show: S02xE12 - Title  |  Movie: Name (Year)  |  "
+            "Anime: S01xE05 - Title\n"
             "  Compatible with --format, --movie and --anime."
         ),
     )
