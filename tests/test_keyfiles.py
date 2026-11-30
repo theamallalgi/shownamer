@@ -34,13 +34,13 @@ def provider(
 
     if request.param == "omdb":
         monkeypatch.setattr(omdb, "OMDB_KEY_FILE", key_file)
-        monkeypatch.setitem(omdb._omdb_key_cache, "checked", False)
-        monkeypatch.setitem(omdb._omdb_key_cache, "key", None)
+        monkeypatch.setattr(omdb._omdb_key_cache, "checked", False)
+        monkeypatch.setattr(omdb._omdb_key_cache, "key", None)
         return key_file, omdb.get_omdb_key, omdb.get_stored_omdb_key
 
     monkeypatch.setattr(tmdb, "TMDB_KEY_FILE", key_file)
-    monkeypatch.setitem(tmdb._tmdb_key_cache, "checked", False)
-    monkeypatch.setitem(tmdb._tmdb_key_cache, "key", None)
+    monkeypatch.setattr(tmdb._tmdb_key_cache, "checked", False)
+    monkeypatch.setattr(tmdb._tmdb_key_cache, "key", None)
     return key_file, tmdb.get_tmdb_key, tmdb.get_stored_tmdb_key
 
 
@@ -58,6 +58,19 @@ def test_prompted_key_is_saved_owner_only(
     assert get_key() == "abc"
     assert key_file.read_text() == "abc"
     assert mode_of(key_file) == 0o600
+
+
+def test_skipped_prompt_is_not_repeated(
+    provider: KeyProvider,
+    monkeypatch: Any,
+) -> None:
+    _, get_key, _ = provider
+    answers = iter(["n"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+
+    assert get_key() is None
+    # INFO: a second prompt would raise StopIteration from the exhausted iterator.
+    assert get_key() is None
 
 
 def test_loose_key_file_is_tightened_when_read(provider: KeyProvider) -> None:

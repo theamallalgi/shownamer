@@ -7,7 +7,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
-from .keyfile import read_key, write_key
+from .keyfile import KeyCache, read_key, write_key
 
 TMDB_KEY_FILE = Path.home() / ".shownamer_tmdb_key"
 TMDB_URL = "https://api.themoviedb.org/3"
@@ -32,10 +32,7 @@ RETRY = Retry(
 _session = requests.Session()
 _session.mount("https://", HTTPAdapter(max_retries=RETRY))
 
-_tmdb_key_cache: dict[str, bool | str | None] = {
-    "checked": False,
-    "key": None,
-}
+_tmdb_key_cache = KeyCache()
 
 
 def get_tmdb_key() -> str | None:
@@ -44,8 +41,8 @@ def get_tmdb_key() -> str | None:
     if stored_key is not None:
         return stored_key
 
-    if _tmdb_key_cache["checked"]:
-        return _tmdb_key_cache["key"]  # type: ignore[return-value]
+    if _tmdb_key_cache.checked:
+        return _tmdb_key_cache.key
 
     print("TMDb pulls richer movie metadata (tagline, studio, cast) than OMDb.")
     print(
@@ -53,13 +50,13 @@ def get_tmdb_key() -> str | None:
     )
     key = input("Add TMDb key (n or empty to skip): ").strip()
 
-    _tmdb_key_cache["checked"] = True
+    _tmdb_key_cache.checked = True
 
     if not key or key.lower() == "n":
         return None
 
     write_key(TMDB_KEY_FILE, key)
-    _tmdb_key_cache["key"] = key
+    _tmdb_key_cache.key = key
 
     return key
 

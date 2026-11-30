@@ -4,11 +4,20 @@ from __future__ import annotations
 
 import contextlib
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 PRIVATE_MODE = 0o600
 _GROUP_OTHER_BITS = 0o077
 _POSIX = os.name == "posix"
+
+
+@dataclass(slots=True)
+class KeyCache:
+    """Remembers that the key prompt already ran, and the key it returned."""
+
+    checked: bool = False
+    key: str | None = None
 
 
 def read_key(path: Path) -> str | None:
