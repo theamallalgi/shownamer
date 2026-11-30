@@ -10,11 +10,6 @@ Versions before 2.6.0 are listed on the
 
 ## [Unreleased]
 
-### Fixed
-
-- A `--format` string with unbalanced braces, such as `{name`, prints
-  `[!] Error: Invalid format string: ...` instead of a traceback.
-
 ## [2.6.0] - 2026-11-30
 
 ### Added
@@ -61,6 +56,8 @@ Versions before 2.6.0 are listed on the
   survives a failed swap. (#17)
 - A failed title embed (non-UTF-8 tool output, a null byte in the title, a
   failed temp-file cleanup) no longer stops the run after the renames.
+- A `--format` string with unbalanced braces, such as `{name`, prints
+  `[!] Error: Invalid format string: ...` instead of a traceback.
 
 ### Security
 
