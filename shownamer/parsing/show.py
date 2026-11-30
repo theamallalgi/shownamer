@@ -1,11 +1,41 @@
 from __future__ import annotations
 
 import re
+from typing import Literal, TypedDict, overload
 
 ILLEGAL_CHARS = r'[\x00<>:"/\\|?*]'
 
 
-def parse_filename(filename: str, is_movie: bool = False):
+class ShowParse(TypedDict):
+    name: str
+    season: int
+    episode: int
+    is_movie: bool
+
+
+class MovieParse(TypedDict):
+    name: str
+    year: str | None
+    is_movie: bool
+
+
+@overload
+def parse_filename(
+    filename: str, is_movie: Literal[False] = False
+) -> ShowParse | None: ...
+
+
+@overload
+def parse_filename(filename: str, is_movie: Literal[True]) -> MovieParse: ...
+
+
+@overload
+def parse_filename(filename: str, is_movie: bool) -> ShowParse | MovieParse | None: ...
+
+
+def parse_filename(
+    filename: str, is_movie: bool = False
+) -> ShowParse | MovieParse | None:
     if is_movie:
         from .movie import extract_title_and_year
 

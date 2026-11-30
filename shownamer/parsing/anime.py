@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import TypedDict
 
 ANIME_VIDEO_TAGS = [
     "480p",
@@ -118,7 +118,13 @@ def strip_anime_release_tags(filename: str) -> str:
     return filename
 
 
-def parse_anime_filename(filename: str) -> dict[str, Any]:
+class AnimeParse(TypedDict):
+    title: str
+    episode: int | None
+    episode_title: str
+
+
+def parse_anime_filename(filename: str) -> AnimeParse:
     """Extract useful information from an anime filename."""
     episode, title, episode_title = extract_anime_episode(filename)
 
