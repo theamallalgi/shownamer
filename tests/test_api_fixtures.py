@@ -813,7 +813,7 @@ def test_kitsu_search_anime(monkeypatch: Any) -> None:
     search_data = load_fixture("kitsu_search.json")
     calls: list[tuple[str, dict[str, Any]]] = []
 
-    monkeypatch.setattr(api, "_anime_search_cache", {})
+    monkeypatch.setattr(kitsu, "_anime_search_cache", {})
 
     def mock_get(url: str, **kwargs: Any) -> MockResponse:
         calls.append((url, kwargs))
@@ -843,7 +843,7 @@ def test_kitsu_get_anime_episode(monkeypatch: Any) -> None:
     episode_data = load_fixture("kitsu_episode.json")
     calls: list[tuple[str, dict[str, Any]]] = []
 
-    monkeypatch.setattr(api, "_anime_episode_cache", {})
+    monkeypatch.setattr(kitsu, "_anime_episode_cache", {})
 
     def mock_get(url: str, **kwargs: Any) -> MockResponse:
         calls.append((url, kwargs))
