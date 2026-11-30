@@ -18,6 +18,9 @@ classifiers = [
 ]
 dependencies = [
     "requests",
+    # INFO: 2.6.3 is the first urllib3 whose Retry accepts retry_after_max
+    # INFO: (providers/tvmaze.py and providers/tmdb.py use it).
+    "urllib3>=2.6.3",
     "mutagen",
     # "tomli; python_version < '3.11'",
     # "importlib-metadata; python_version < '3.8'",
