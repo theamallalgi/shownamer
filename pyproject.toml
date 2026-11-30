@@ -8,7 +8,7 @@ version = "2.5.1"
 authors = [
   { name="Amal Lalgi", email="amallalgi+shownamer@protonmail.com" },
 ]
-description = "A powerful yet lightweight command-line tool that automatically renames your TV show and movie files."
+description = "A powerful yet lightweight command-line tool that automatically renames your TV shows, movie files and anime."
 readme = "README.md"
 requires-python = ">=3.11"
 classifiers = [
@@ -31,3 +31,6 @@ dev = ["pytest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.shownamer]
+codename = "Radio Ga Ga"
