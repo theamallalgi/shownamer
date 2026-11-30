@@ -10,6 +10,11 @@ Versions before 2.6.0 are listed on the
 
 ## [Unreleased]
 
+### Fixed
+
+- A `--format` string with unbalanced braces, such as `{name`, prints
+  `[!] Error: Invalid format string: ...` instead of a traceback.
+
 ## [2.6.0] - 2026-11-30
 
 ### Added

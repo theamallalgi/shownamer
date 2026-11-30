@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from string import Formatter
 from typing import Literal, TypedDict, overload
 
 ILLEGAL_CHARS = r'[\x00<>:"/\\|?*]'
@@ -73,6 +74,14 @@ def clean_show_name(name: str, subst_char: str = "_") -> str:
 
 
 def validate_format(format_str: str) -> None:
+    # INFO: str.format raises ValueError on unbalanced braces ("{name",
+    # "name}"). parse() finds that with the same parser and formats nothing,
+    # so the error is reported before any lookup.
+    try:
+        list(Formatter().parse(format_str))
+    except ValueError as e:
+        raise ValueError(f"Invalid format string: {e}") from e
+
     field_pattern = re.compile(
         r"\{(?P<field_name>\w+)"
         r"(?P<format_spec>:[^{}]+)?"

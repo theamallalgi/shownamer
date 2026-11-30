@@ -136,6 +136,12 @@ def testValidateFormat() -> None:
         utils.validate_format("{name:>10}")
 
 
+@pytest.mark.parametrize("format_str", ["{name", "name}", "{name:02"])
+def testValidateFormatRejectsUnbalancedBraces(format_str: str) -> None:
+    with pytest.raises(ValueError, match="Invalid format string"):
+        utils.validate_format(format_str)
+
+
 def testRanges() -> None:
     assert format_episode_ranges([1, 2, 3, 5, 7, 8]) == "1-3, 5, 7-8"
     assert format_episode_ranges([]) == ""
