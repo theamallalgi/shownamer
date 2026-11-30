@@ -1,6 +1,6 @@
 import pytest
 
-from shownamer.model import ParsedMedia
+from shownamer.model import MediaMode, ParsedMedia
 from shownamer.parsing.adapters import parse_media
 
 
@@ -41,7 +41,7 @@ from shownamer.parsing.adapters import parse_media
         ),
     ],
 )
-def test_parse_media(mode, raw_stem, expected):
+def test_parse_media(mode: MediaMode, raw_stem: str, expected: ParsedMedia) -> None:
     assert parse_media(raw_stem, mode) == expected
 
 
@@ -51,4 +51,4 @@ def test_parse_media_returns_none_for_unrecognized_show():
 
 def test_parse_media_rejects_unknown_mode():
     with pytest.raises(ValueError, match="Unsupported media mode"):
-        parse_media("filename", "unknown")
+        parse_media("filename", "unknown")  # pyright: ignore[reportArgumentType]

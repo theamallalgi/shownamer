@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from shownamer.model import ParsedMedia, resolve_mode
+from shownamer.model import MediaMode, ParsedMedia, resolve_mode
 
 
 @pytest.mark.parametrize(
@@ -19,7 +19,7 @@ from shownamer.model import ParsedMedia, resolve_mode
         ),
     ],
 )
-def test_parsed_media(mode, name, kwargs):
+def test_parsed_media(mode: MediaMode, name: str, kwargs: dict[str, Any]) -> None:
     media = ParsedMedia(
         mode=mode,
         name=name,
@@ -41,7 +41,7 @@ def test_parsed_media_is_immutable():
     )
 
     with pytest.raises(FrozenInstanceError):
-        media.name = "Something Else"
+        media.name = "Something Else"  # pyright: ignore[reportAttributeAccessIssue]
 
 
 @pytest.mark.parametrize(
@@ -52,7 +52,7 @@ def test_parsed_media_is_immutable():
         (False, True, "anime"),
     ],
 )
-def test_resolve_mode(movie, anime, expected):
+def test_resolve_mode(movie: bool, anime: bool, expected: str) -> None:
     args: Any = SimpleNamespace(movie=movie, anime=anime)
 
     assert resolve_mode(args) == expected

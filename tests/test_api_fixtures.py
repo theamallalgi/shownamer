@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -225,6 +226,7 @@ def test_tmdb_retry_policy() -> None:
 
     adapter = tmdb._session.get_adapter("https://api.themoviedb.org/3/x")
 
+    assert isinstance(adapter, HTTPAdapter)
     assert adapter.max_retries is retry
 
 
@@ -307,8 +309,8 @@ def test_tmdb_reuses_connections(monkeypatch: Any) -> None:
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = list(
                 pool.map(
-                    lambda n: api.fetch_tmdb_metadata(f"Movie {n}", api_key="k"),
-                    range(12),
+                    partial(api.fetch_tmdb_metadata, api_key="k"),
+                    [f"Movie {n}" for n in range(12)],
                 )
             )
     finally:
@@ -361,7 +363,7 @@ def test_kitsu_reuses_connections(monkeypatch: Any) -> None:
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = list(
                 pool.map(
-                    lambda n: api.get_anime_episode("1", n),
+                    partial(api.get_anime_episode, "1"),
                     range(1, 13),
                 )
             )
@@ -451,8 +453,8 @@ def test_omdb_reuses_connections(monkeypatch: Any) -> None:
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = list(
                 pool.map(
-                    lambda n: api.fetch_omdb_metadata(f"Movie {n}", api_key="k"),
-                    range(12),
+                    partial(api.fetch_omdb_metadata, api_key="k"),
+                    [f"Movie {n}" for n in range(12)],
                 )
             )
     finally:
@@ -766,7 +768,10 @@ def test_tvmaze_retry_policy() -> None:
     assert set(retry.status_forcelist) == {429}
 
     for url in ("http://api.tvmaze.com/x", "https://api.tvmaze.com/x"):
-        assert tvmaze._session.get_adapter(url).max_retries is retry
+        adapter = tvmaze._session.get_adapter(url)
+
+        assert isinstance(adapter, HTTPAdapter)
+        assert adapter.max_retries is retry
 
 
 def test_tvmaze_retries_429_then_succeeds(
