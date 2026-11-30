@@ -6,7 +6,7 @@ A powerful yet lightweight command-line utility written in Python that automatic
 
 > [!NOTE]
 > Fetches details and metadata from [TVmaze](https://www.tvmaze.com/), [TMDb](https://www.themoviedb.org/), [OMDb API](https://www.omdbapi.com/) and [Kitsu](https://kitsu.app/explore/anime).
-> No API Keys of further tweaking will be required to rename and handle TV Show files.
+> No API Keys or further tweaking will be required to rename and handle TV Show files.
 > For movies, you'll be prompted for a free OMDb and/or TMDb key on first use — either can be skipped. If a TMDb key is configured, TMDb is used ahead of OMDb automatically, falling back to OMDb if TMDb has no match.
 
 ## The Philosophy
