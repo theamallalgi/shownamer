@@ -32,5 +32,32 @@ dev = ["pytest"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.basedpyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+venvPath = "."
+venv = ".venv"
+include = ["shownamer", "tests"]
+
+# INFO: tests patch private names on purpose and use small untyped lambdas
+# inside monkeypatch calls. Production code stays fully strict.
+[[tool.basedpyright.executionEnvironments]]
+root = "tests"
+extraPaths = ["."]
+reportPrivateUsage = false
+reportUnknownLambdaType = false
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "C4", "PT", "RUF"]
+ignore = [
+    "N802",  # camelCase function names are the titleEmbed API
+    "N803",  # camelCase argument names, same reason
+    "N806",
+    "N999",  # module name titleEmbed.py
+]
+
 [tool.shownamer]
 codename = "Radio Ga Ga"
