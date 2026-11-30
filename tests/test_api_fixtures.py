@@ -88,6 +88,44 @@ def test_tmdb_metadata(monkeypatch: Any) -> None:
     )
 
 
+def test_tmdb_enriches_ratings_and_awards_from_omdb(monkeypatch: Any) -> None:
+    search_data = load_fixture("tmdb_search.json")
+    movie_data = load_fixture("tmdb_movie.json")
+    omdb_requests: list[dict[str, Any]] = []
+
+    def tmdb_get(url: str, **kwargs: Any) -> MockResponse:
+        if url.endswith("/search/movie"):
+            return MockResponse(search_data)
+
+        return MockResponse(movie_data)
+
+    def omdb_get(url: str, **kwargs: Any) -> MockResponse:
+        omdb_requests.append(kwargs["params"])
+
+        return MockResponse(
+            {
+                "Response": "True",
+                "Ratings": [{"Source": "Rotten Tomatoes", "Value": "87%"}],
+                "Awards": "Won 4 Oscars.",
+            }
+        )
+
+    monkeypatch.setattr(tmdb._session, "get", tmdb_get)
+    monkeypatch.setattr(omdb._session, "get", omdb_get)
+
+    result = api.fetch_tmdb_metadata(
+        "Inception",
+        year="2010",
+        api_key="tmdb-key",
+        omdb_api_key="omdb-key",
+    )
+
+    assert result is not None
+    assert result["Ratings"] == [{"Source": "Rotten Tomatoes", "Value": "87%"}]
+    assert result["Awards"] == "Won 4 Oscars."
+    assert omdb_requests == [{"i": "tt1375666", "apikey": "omdb-key"}]
+
+
 def test_tmdb_no_search_results(monkeypatch: Any) -> None:
     calls = 0
 
