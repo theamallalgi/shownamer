@@ -8,6 +8,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
 from .keyfile import KeyCache, read_key, write_key
+from .omdb import fetch_omdb_metadata_by_imdb_id
 
 TMDB_KEY_FILE = Path.home() / ".shownamer_tmdb_key"
 TMDB_URL = "https://api.themoviedb.org/3"
@@ -218,9 +219,7 @@ def fetch_tmdb_metadata(
     }
 
     if imdb_id and omdb_api_key:
-        from .. import api
-
-        enrichment = api.fetch_omdb_metadata_by_imdb_id(
+        enrichment = fetch_omdb_metadata_by_imdb_id(
             imdb_id,
             omdb_api_key,
         )
