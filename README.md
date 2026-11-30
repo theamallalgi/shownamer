@@ -286,11 +286,11 @@ shownamer --title --dry-run
 
 The title string embedded into the metadata follows this format:
 
-| Mode  | Embedded Title Format                  | Example                      |
-| :---- | :------------------------------------- | :--------------------------- |
-| Show  | `S{season:02}xE{episode:02} - {title}` | `S02xE05 - The Dinner Party` |
-| Movie | `{name} ({year})`                      | `The Green Knight (2021)`    |
-| Anime | `S01xE{episode:02} - {episode_title}`  | `S01xE05 - Dinner`           |
+| Mode  | Embedded Title Format                  | Example                             |
+| :---- | :------------------------------------- | :---------------------------------- |
+| Show  | `S{season:02}xE{episode:02} - {title}` | `S02xE05 - The Dinner Party`        |
+| Movie | `{name} ({year})`                      | `The Green Knight (2021)`           |
+| Anime | `S01xE{episode:02} - {episode_title}`  | `S01xE05 - Ballad of Fallen Angels` |
 
 When `--format` is used, the formatted filename string is embedded as-is instead of the defaults above.
 
