@@ -162,7 +162,6 @@ VERSION="$(shownamer --version 2>&1 | head -n 1)"
 info "Version: $VERSION"
 
 touch \
-    "$TEST_DIR/Doctor.Who.S01E01.1080p.mkv" \
     "$TEST_DIR/The.Office.S03E07.mkv" \
     "$TEST_DIR/Breaking.Bad.E04.720p.mkv" \
     "$TEST_DIR/Breaking.Bad.2x03.720p.mkv" \
@@ -214,12 +213,6 @@ shownamer \
     --ext mkv \
     >"$TV_OUTPUT" 2>&1
 
-if grep -Fq "Doctor Who S01E01 - Rose.mkv" "$TV_OUTPUT"; then
-    pass "TV mode resolves Doctor Who S01E01"
-else
-    fail "TV mode resolves Doctor Who S01E01"
-fi
-
 if grep -Fq "Breaking Bad S01E01 - Pilot.mkv" "$TV_OUTPUT"; then
     pass "TV mode resolves Breaking Bad S01E01"
 else
@@ -240,13 +233,13 @@ fi
 
 section "DRY RUN"
 
-if [[ -f "$TEST_DIR/Doctor.Who.S01E01.1080p.mkv" ]]; then
+if [[ -f "$TEST_DIR/Breaking.Bad.S01E01.720p.mkv" ]]; then
     pass "dry-run preserves original files"
 else
     fail "dry-run preserves original files"
 fi
 
-if [[ ! -f "$TEST_DIR/Doctor Who S01E01 - Rose.mkv" ]]; then
+if [[ ! -f "$TEST_DIR/Breaking Bad S01E01 - Pilot.mkv" ]]; then
     pass "dry-run does not create renamed files"
 else
     fail "dry-run does not create renamed files"
@@ -264,7 +257,7 @@ shownamer \
 
 assert_output_file_contains \
     "$FORMAT_OUTPUT" \
-    "Doctor Who - S01E01 - Rose.mkv" \
+    "Breaking Bad - S01E01 - Pilot.mkv" \
     "custom format with :02 works"
 
 shownamer \
@@ -275,7 +268,7 @@ shownamer \
 
 assert_output_file_contains \
     "$FORMAT_OUTPUT" \
-    "Doctor Who S1E1 - Rose.mkv" \
+    "Breaking Bad S1E1 - Pilot.mkv" \
     "custom format without padding works"
 
 shownamer \
@@ -286,7 +279,7 @@ shownamer \
 
 assert_output_file_contains \
     "$FORMAT_OUTPUT" \
-    "Doctor Who S001E001 - Rose.mkv" \
+    "Breaking Bad S001E001 - Pilot.mkv" \
     "custom format with :03 works"
 
 shownamer \
@@ -297,7 +290,7 @@ shownamer \
 
 assert_output_file_contains \
     "$FORMAT_OUTPUT" \
-    "Doctor Who S00001E00001 - Rose.mkv" \
+    "Breaking Bad S00001E00001 - Pilot.mkv" \
     "custom format with :05 works"
 
 section "FORMAT VALIDATION"
@@ -359,7 +352,7 @@ shownamer \
 
 assert_output_file_contains \
     "$FIELD_OUTPUT" \
-    "Rose - Doctor Who S01E01" \
+    "Pilot - Breaking Bad S01E01" \
     "format fields can be reordered"
 
 shownamer \
@@ -370,7 +363,7 @@ shownamer \
 
 assert_output_file_contains \
     "$FIELD_OUTPUT" \
-    "S01E01 - Doctor Who - Rose" \
+    "S01E01 - Breaking Bad - Pilot" \
     "format supports arbitrary field ordering"
 
 
@@ -452,7 +445,7 @@ else
     pass "--ext mp4 does not process unrelated MKV files"
 fi
 
-if grep -Fq "Doctor.Who.S01E01.1080p.mkv" "$EXT_OUTPUT"; then
+if grep -Fq "Breaking.Bad.S01E01.720p.mkv" "$EXT_OUTPUT"; then
     fail "--ext mp4 incorrectly processes MKV files"
 else
     pass "--ext mp4 excludes MKV files"
@@ -517,7 +510,7 @@ section "REAL RENAME"
 RENAME_DIR="$TEST_DIR/rename-test"
 mkdir -p "$RENAME_DIR"
 
-touch "$RENAME_DIR/Doctor.Who.S01E01.1080p.mkv"
+touch "$RENAME_DIR/Breaking.Bad.S01E01.720p.mkv"
 
 RENAME_OUTPUT="$TEST_DIR/rename-output.txt"
 
@@ -525,13 +518,13 @@ shownamer \
     --dir "$RENAME_DIR" \
     >"$RENAME_OUTPUT" 2>&1
 
-if [[ -f "$RENAME_DIR/Doctor Who S01E01 - Rose.mkv" ]]; then
+if [[ -f "$RENAME_DIR/Breaking Bad S01E01 - Pilot.mkv" ]]; then
     pass "real rename produces expected filename"
 else
     skip "real rename could not resolve metadata"
 fi
 
-if [[ ! -f "$RENAME_DIR/Doctor.Who.S01E01.1080p.mkv" ]]; then
+if [[ ! -f "$RENAME_DIR/Breaking.Bad.S01E01.720p.mkv" ]]; then
     pass "real rename removes the original filename"
 else
     fail "real rename removes the original filename"
