@@ -78,7 +78,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="Target anime files instead of TV shows.",
     )
     g.add_argument(
-        "--api-key", metavar="<key>", help="OMDb API key. Overrides the stored key."
+        "--api-key",
+        metavar="<key>",
+        help=(
+            "OMDb API key. Overrides the stored key.\n"
+            "  Giving either key skips the key prompts (stored keys still apply)."
+        ),
     )
     g.add_argument(
         "--tmdb-api-key",
@@ -86,7 +91,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         help=(
             "TMDb API key. Overrides the stored key.\n"
             "  If configured, TMDb is used for movies instead of OMDb.\n"
-            "  Falls back to OMDb automatically if TMDb has no match."
+            "  Falls back to OMDb automatically if TMDb has no match.\n"
+            "  Giving either key skips the key prompts (stored keys still apply)."
         ),
     )
     g.add_argument(
