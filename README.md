@@ -2,7 +2,7 @@
 
 ## Shownamer - The Ultimate Media Renamer
 
-A powerful yet lightweight command-line utility written in Python that automatically renames your TV show, anime and movie files. It fetches accurate episode titles, release years, and other metadata from online sources like TVmaze, TMDB, OMDb, and anime metadata sources. transforming your messy filenames into a clean, consistent, and organized format.
+A powerful yet lightweight command-line utility written in Python that automatically renames your TV show, anime and movie files. It fetches accurate episode titles, release years, and other metadata from online sources like TVmaze, TMDB, OMDb, and anime metadata sources. Transforming your messy filenames into a clean, consistent, and organized format.
 
 > [!IMPORTANT]
 > Major refactor in [progress](https://github.com/theamallalgi/shownamer/milestone/1).
@@ -54,22 +54,22 @@ shownamer --help
 
 ### Arguments
 
-| Flag              | Description                                                                                                  |
-| :---------------- | :----------------------------------------------------------------------------------------------------------- |
-| `--dir`           | Specifies the directory where your media files are located. Defaults to the current working directory.       |
-| `-m`, `--movie`   | Process movie files instead of TV shows.                                                                     |
-| `--anime`         | Process anime files instead of TV shows. Use only with anime files.                                          |
-| `--api-key`       | Your OMDb API key. Overrides the stored API key for the current invocation.                                  |
-| `--tmdb-api-key`  | Your TMDb API key. Overrides the stored TMDb API key for the current invocation.                             |
-| `--ext`           | Specifies the file extensions to consider. Defaults to `mkv`, `mp4`, `avi`, `mov`, `flv`.                    |
-| `--dry-run`       | Preview changes without actually renaming or modifying files.                                                |
-| `--verbose`       | Show detailed information while processing files.                                                            |
-| `--name`          | List detected media and their metadata instead of renaming them.                                             |
-| `--format`        | Define a custom filename format using supported placeholders and optional zero-padding.                      |
-| `--char`          | Replace illegal filename characters with `_`, `-`, `.`, or another supported replacement.                    |
-| `--title`         | Embed the resulting media title into file metadata after renaming. Compatible with `--format` and `--movie`. |
-| `-h`, `--help`    | Print the help message and exit.                                                                             |
-| `-v`, `--version` | Print the current version and exit.                                                                          |
+| Flag              | Description                                                                                              |
+| :---------------- | :------------------------------------------------------------------------------------------------------- |
+| `--dir`           | Specifies the directory where your media files are located. Defaults to the current working directory.   |
+| `-m`, `--movie`   | Process movie files instead of TV shows.                                                                 |
+| `--anime`         | Process anime files instead of TV shows. Use only with anime files.                                      |
+| `--api-key`       | Your OMDb API key. Overrides the stored API key for this run. Skips the key prompts.                     |
+| `--tmdb-api-key`  | Your TMDb API key. Overrides the stored TMDb API key for this run. Skips the key prompts.                |
+| `--ext`           | Specifies the file extensions to consider. Defaults to `mkv`, `mp4`, `avi`, `mov`, `flv`.                |
+| `--dry-run`       | Preview changes without actually renaming or modifying files.                                            |
+| `--verbose`       | Show detailed information while processing files.                                                        |
+| `--name`          | List detected media and their metadata instead of renaming them.                                         |
+| `--format`        | Define a custom filename format using supported placeholders and optional zero-padding.                  |
+| `--char`          | Replace illegal filename characters with `_`, `-`, `.`, or another supported replacement.                |
+| `--title`         | Embed the media title into file metadata after renaming. Works with `--format`, `--movie` and `--anime`. |
+| `-h`, `--help`    | Print the help message and exit.                                                                         |
+| `-v`, `--version` | Print the current version and exit.                                                                      |
 
 ### Examples
 
@@ -94,6 +94,8 @@ The first time you run the movie command, you'll be prompted for a TMDb key, the
 
 Get a free TMDb key here: https://www.themoviedb.org/settings/api
 Get a free OMDb key here: https://www.omdbapi.com/apikey.aspx
+
+Keys are stored in `~/.shownamer_tmdb_key` and `~/.shownamer_omdb_key`, readable by you only (mode `0600`). A key file left by an older version with wider permissions is tightened the next time it is read. Passing `--api-key` or `--tmdb-api-key` turns the prompts off for that run, and a stored key for the other provider is still used. Every request to TVmaze, TMDb, OMDb and Kitsu goes over HTTPS.
 
 If a TMDb key is configured, TMDb is used first for movie lookups; OMDb is only used as a fallback if TMDb has no key or no match for a title. If you also have an OMDb key stored, TMDb results get enriched with OMDb's Awards, Rotten Tomatoes, and Metacritic ratings automatically.
 
@@ -142,6 +144,10 @@ shownamer --anime --dry-run
 # See detailed logs of what the utility is doing
 shownamer --verbose
 ```
+
+**Name Collisions and Existing Files**
+
+Shownamer never overwrites a file. If a new name is already taken by a file in the folder, the rename is skipped and reported. If several files would get the same new name, the one that comes first in sorted order keeps it and the others are left untouched, with a message that names the winner. A dry run reports the same result as a real run, and rename lines are always printed in sorted filename order.
 
 **List Detected Media**
 
@@ -234,6 +240,7 @@ You can use the `--format` argument to define your own filename structure.
 
 - **For TV Shows:** `{name}`, `{season}`, `{episode}`, `{title}`, `{year}`
 - **For Movies:** `{name}`, `{year}`, `{director}`, `{genre}`
+- **For Anime:** `{name}`, `{season}`, `{episode}`, `{episode_title}`, `{year}` (`{title}` is an alias of `{name}`)
 
 **Formatting Examples:**
 
@@ -270,6 +277,9 @@ shownamer --title
 # Embed title metadata after renaming movie files
 shownamer --movie --title
 
+# Embed title metadata after renaming anime files
+shownamer --anime --title
+
 # Works alongside --format
 shownamer --title --format "{name} ({year}) - {season}x{episode} - {title}"
 
@@ -283,8 +293,11 @@ The title string embedded into the metadata follows this format:
 | :---- | :------------------------------------- | :--------------------------- |
 | Show  | `S{season:02}xE{episode:02} - {title}` | `S02xE05 - The Dinner Party` |
 | Movie | `{name} ({year})`                      | `The Green Knight (2021)`    |
+| Anime | `S01xE{episode:02} - {episode_title}`  | `S01xE05 - Dinner`           |
 
 When `--format` is used, the formatted filename string is embedded as-is instead of the defaults above.
+
+Titles are written after all renames are done. `.mp4`, `.m4v` and `.mov` files are edited with Mutagen first, `.mkv` and `.mka` files with `mkvpropedit` if it is installed (a quick in-place edit), and everything else, or any file where the first tool fails, goes through `ffmpeg`. The `ffmpeg` path keeps every stream and attachment and replaces the original only once the new file is complete. A file whose title cannot be embedded keeps its new name and the run continues.
 
 ![Change Title Metadata of Files](https://github.com/theamallalgi/shownamer/blob/main/docs/assets/tag-title-series.jpg?raw=true)
 ![Change Title Metadata of Files](https://github.com/theamallalgi/shownamer/blob/main/docs/assets/tag-title-movie.jpg?raw=true)
@@ -303,5 +316,5 @@ Will I add this? Probably Not.
 
 ## Contributions
 
-For information about contributing to Shownamer, please see [CONTRIBUTIONS.md](https://github.com/theamallalgi/shownamer?tab=contributing-ov-file).
+For information about contributing to Shownamer, please see [CONTRIBUTING.md](https://github.com/theamallalgi/shownamer?tab=contributing-ov-file).
 I'm always open to suggestions and ideas that can make Shownamer simpler, more useful, and better aligned with its philosophy.
