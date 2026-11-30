@@ -9,23 +9,19 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from . import api, titleEmbed, utils
+from . import titleEmbed, utils
 from .executor import execute_plan
 from .metadata import resolve_movie_keys
 from .model import ParsedMedia, RenameArgs, resolve_mode
 from .parsing.adapters import parse_media
 from .planner import plan_renames
 from .renamer import (
-    _buildTitleStr,
+    build_title_str,
     rename_anime,
     rename_movie,
     rename_show,
 )
-from .report import (
-    format_episode_ranges,
-    format_ranges,
-    list_detected_media,
-)
+from .report import list_detected_media
 from .scan import scan_directory
 
 
@@ -140,7 +136,8 @@ def embed_titles(
     args: RenameArgs,
 ) -> None:
     mode = resolve_mode(args)
-    jobs: list[tuple[Path, str]] = []
+    paths: list[Path] = []
+    titles: list[str] = []
 
     for item in resolved:
         if not item.new_name and mode == "anime":
@@ -148,7 +145,7 @@ def embed_titles(
 
         resolved_name = item.new_name or os.path.splitext(item.filename)[0]
 
-        title_str = _buildTitleStr(
+        title_str = build_title_str(
             resolved_name,
             args,
             item.parsed,
@@ -161,11 +158,12 @@ def embed_titles(
         path, renamed = results.get(item.filename, ("", False))
         target = Path(path) if renamed else Path(args.dir, item.filename)
 
-        jobs.append((target, title_str))
+        paths.append(target)
+        titles.append(title_str)
 
-    outcomes = pool.map(lambda job: titleEmbed.embedTitle(*job), jobs)
+    outcomes = pool.map(titleEmbed.embedTitle, paths, titles)
 
-    for (_, title_str), success in zip(jobs, outcomes, strict=True):
+    for title_str, success in zip(titles, outcomes, strict=True):
         if not args.verbose:
             continue
 

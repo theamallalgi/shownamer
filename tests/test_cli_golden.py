@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from shownamer import __main__ as cli
-from shownamer import core, renamer
+from shownamer import api, renamer
 
 
 def prepare_show(
@@ -20,7 +20,7 @@ def prepare_show(
     source.touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "search_media",
         lambda name, media_type: {
             "id": 82,
@@ -30,7 +30,7 @@ def prepare_show(
     )
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_episode_by_number",
         lambda show_id, season, episode: {
             "name": "Rose",
@@ -139,7 +139,7 @@ def test_show_name_output(
     source.touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "search_media",
         lambda name, media_type: {
             "id": 82,
@@ -158,7 +158,7 @@ def test_show_name_output(
     )
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_show_episodes",
         lambda show_id: [
             {"season": 1, "number": 1},
@@ -166,7 +166,7 @@ def test_show_name_output(
     )
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_show_cast",
         lambda show_id: [
             {"person": {"name": "Christopher Eccleston"}},
@@ -223,13 +223,13 @@ def test_movie_dry_run_output(
     source.touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_stored_omdb_key",
         lambda: None,
     )
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "fetch_tmdb_metadata",
         lambda title, year, api_key, omdb_api_key: {
             "Title": "Inception",
@@ -266,13 +266,13 @@ def test_movie_custom_format_output(
     source.touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_stored_omdb_key",
         lambda: None,
     )
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "fetch_tmdb_metadata",
         lambda title, year, api_key, omdb_api_key: {
             "Title": "Inception",
@@ -314,13 +314,13 @@ def test_movie_name_output(
     source.touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_stored_omdb_key",
         lambda: None,
     )
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "fetch_tmdb_metadata",
         lambda title, year, api_key, omdb_api_key: {
             "Title": "Inception",
@@ -635,12 +635,12 @@ def test_movie_title_dry_run_output(
     source.touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_stored_omdb_key",
         lambda: None,
     )
     monkeypatch.setattr(
-        core.api,
+        api,
         "fetch_tmdb_metadata",
         lambda title, year, api_key, omdb_api_key: {
             "Title": "Inception",
@@ -734,7 +734,7 @@ def test_verbose_show_not_found(
     (tmp_path / "Doctor.Who.S01E01.1080p.mkv").touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "search_media",
         lambda name, media_type: None,
     )
@@ -765,13 +765,13 @@ def test_verbose_episode_not_found(
     (tmp_path / "Doctor.Who.S01E01.1080p.mkv").touch()
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "search_media",
         lambda name, media_type: {"id": 82, "name": "Doctor Who"},
     )
 
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_episode_by_number",
         lambda show_id, season, episode: None,
     )
@@ -907,10 +907,10 @@ def test_movie_omdb_key_only_does_not_prompt_for_tmdb(
         raise AssertionError(f"unexpected prompt: {prompt}")
 
     monkeypatch.setattr("builtins.input", no_prompt)
-    monkeypatch.setattr(core.api, "get_stored_tmdb_key", lambda: None)
-    monkeypatch.setattr(core.api, "get_stored_omdb_key", lambda: None)
+    monkeypatch.setattr(api, "get_stored_tmdb_key", lambda: None)
+    monkeypatch.setattr(api, "get_stored_omdb_key", lambda: None)
     monkeypatch.setattr(
-        core.api,
+        api,
         "fetch_omdb_metadata",
         lambda title, year, api_key: {
             "Title": "Inception",

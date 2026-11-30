@@ -8,7 +8,7 @@ from .model import ParsedMedia, RenameArgs
 from .providers.anime import get_anime_metadata
 
 
-def _buildTitleStr(
+def build_title_str(
     resolvedName: str,
     args: RenameArgs,
     parsed: ParsedMedia,

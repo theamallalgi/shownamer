@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from shownamer import __main__ as cli
-from shownamer import core
+from shownamer import api
 
 TARGET = "Same Show S01E01 - Episode 1.mkv"
 
@@ -20,9 +20,9 @@ def patch_lookups(monkeypatch: Any, slow_name: str | None = None) -> None:
 
         return {"id": 1, "name": "Same Show", "premiered": "2020-01-01"}
 
-    monkeypatch.setattr(core.api, "search_media", search)
+    monkeypatch.setattr(api, "search_media", search)
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_episode_by_number",
         lambda show_id, season, episode: {"name": "Episode 1"},
     )

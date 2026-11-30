@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from shownamer import utils
-from shownamer.core import format_episode_ranges, format_ranges
+from shownamer.report import format_episode_ranges, format_ranges
 
 
 def bug(ref: str) -> pytest.MarkDecorator:

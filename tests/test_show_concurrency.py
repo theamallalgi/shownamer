@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from shownamer import __main__ as cli
-from shownamer import core
+from shownamer import api
 
 
 def patch_lookups(
@@ -20,9 +20,9 @@ def patch_lookups(
 
         return {"id": name, "name": name, "premiered": "2020-01-01"}
 
-    monkeypatch.setattr(core.api, "search_media", search)
+    monkeypatch.setattr(api, "search_media", search)
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_episode_by_number",
         lambda show_id, season, episode: {"name": f"Episode {episode}"},
     )

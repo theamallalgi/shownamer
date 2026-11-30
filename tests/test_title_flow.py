@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from shownamer import __main__ as cli
-from shownamer import core, executor
+from shownamer import api, core, executor
 
 SOURCE = "Doctor.Who.S01E01.1080p.mkv"
 TARGET = "Doctor Who S01E01 - Rose.mkv"
@@ -15,7 +15,7 @@ TITLE = "S01xE01 - Rose"
 
 def patch_pipeline(monkeypatch: Any) -> list[tuple[Path, str]]:
     monkeypatch.setattr(
-        core.api,
+        api,
         "search_media",
         lambda name, media_type: {
             "id": 82,
@@ -24,7 +24,7 @@ def patch_pipeline(monkeypatch: Any) -> list[tuple[Path, str]]:
         },
     )
     monkeypatch.setattr(
-        core.api,
+        api,
         "get_episode_by_number",
         lambda show_id, season, episode: {"name": "Rose"},
     )
